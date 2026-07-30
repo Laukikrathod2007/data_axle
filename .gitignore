@@ -30,3 +30,9 @@ dist-ssr
 .env
 .env.local
 .env.production
+
+# Python backend
+backend/.venv
+backend/**/__pycache__
+backend/*.db
+*.pyc

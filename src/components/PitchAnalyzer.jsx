@@ -1,101 +1,132 @@
-import { useState, useCallback } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Upload, FileText, AlertTriangle, CheckCircle2, Sparkles, Layers, Layers3
+  Upload, FileText, Sparkles, AlertCircle, RefreshCw, History, Loader2, Info,
 } from 'lucide-react'
+import AnalysisResult from './pitch/AnalysisResult'
 import {
-  RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
-  ResponsiveContainer,
-} from 'recharts'
+  analyzeDeck, getAnalysis, getCapabilities, listAnalyses, reanalyzeDeck, MAX_UPLOAD_BYTES,
+} from '../lib/pitchApi'
 
-const SAMPLE_DECKS = [
-  { id: 'fintech', name: 'FinTech AI Pitch', desc: 'AI-powered fraud detection for neobanks' },
-  { id: 'health', name: 'HealthTech Solution', desc: 'ML diagnostic assistant for rural clinics' },
-  { id: 'web3', name: 'Web3 Platform', desc: 'Decentralized identity verification on-chain' },
-]
+const EVENT_ID = 'logic-loop-2026'
+const ACCEPTED = ['.pdf', '.ppt', '.pptx']
 
-const SCORECARD = [
-  { metric: 'Innovation Score', score: 92, max: 100 },
-  { metric: 'Technical Feasibility', score: 88, max: 100 },
-  { metric: 'Business Potential', score: 90, max: 100 },
-  { metric: 'Presentation Quality', score: 94, max: 100 },
-]
-
-const RADAR_DATA = SCORECARD.map(s => ({
-  subject: s.metric.split(' ')[0],
-  value: s.score,
-  fullMark: 100,
-}))
-
-const DRIFT_FLAGS = [
-  { type: 'warning', slide: 'Slide 3 vs Slide 12', issue: 'Problem statement mentions "retail banking fraud" but architecture slide targets "healthcare claims processing"' },
-  { type: 'info', slide: 'Slide 7 vs Slide 9', issue: 'Revenue model ($2M ARR) assumes 500 enterprise clients but TAM slide shows 50 target accounts' },
-  { type: 'ok', slide: 'Slide 5 vs Slide 15', issue: 'Tech stack consistently references PyTorch + FastAPI across problem and solution slides ✓' },
-]
-
-const AI_FEEDBACK_BULLETS = [
-  'Quantify TAM and SAM with specific market CAGR projections on Slide 4.',
-  'Include explicit GPU benchmark metrics (latency ms and throughput tokens/sec) on Slide 8.',
-  'Clarify regulatory compliance framework (EU AI Act & HIPAA) on Slide 14.',
-  'Add candidate experience testimonials to strengthen team credibility.'
-]
-
-const SLIDE_SUMMARIES = [
-  { num: 'Slide 1-3', title: 'Executive Summary & Problem Validation', summary: 'High-level overview of enterprise AI vetting inefficiencies and high hiring friction.' },
-  { num: 'Slide 4-8', title: 'DataAxle Tech Architecture & Triton Engine', summary: 'Detailed multi-agent swarm diagram, HNSW vector search, and Judge0 compiler integration.' },
-  { num: 'Slide 9-14', title: 'Market Opportunity & Unit Economics', summary: 'Financial projections, ROI calculator, and competitive moat analysis against traditional platforms.' },
-]
+const isAccepted = (name = '') => ACCEPTED.some(ext => name.toLowerCase().endsWith(ext))
 
 export default function PitchAnalyzer({ darkMode }) {
-  const [dragOver, setDragOver] = useState(false)
-  const [analyzing, setAnalyzing] = useState(false)
-  const [selectedDeck, setSelectedDeck] = useState('FinTech AI Pitch')
-  const [uploadedFile, setUploadedFile] = useState(null)
-  const [showResults, setShowResults] = useState(true)
-
   const G = darkMode
 
-  const handleAnalyze = useCallback((deckName) => {
-    setAnalyzing(true)
-    setSelectedDeck(deckName)
-    setShowResults(false)
-    setTimeout(() => {
-      setAnalyzing(false)
-      setShowResults(true)
-    }, 1500)
+  const [capabilities, setCapabilities] = useState(null)
+  const [analysis, setAnalysis] = useState(null)
+  const [history, setHistory] = useState([])
+  const [dragOver, setDragOver] = useState(false)
+  const [busy, setBusy] = useState(null)      // 'analyzing' | 'loading' | 'reanalyzing'
+  const [error, setError] = useState(null)
+  const [fileName, setFileName] = useState(null)
+  const [submissionId, setSubmissionId] = useState('')
+  const inputRef = useRef(null)
+
+  const refreshHistory = useCallback(async () => {
+    try {
+      setHistory(await listAnalyses({ eventId: EVENT_ID, limit: 8 }))
+    } catch {
+      // History is supplementary; a failure here should not mask the main view.
+    }
   }, [])
 
-  const handleDrop = useCallback((e) => {
-    e.preventDefault()
-    setDragOver(false)
-    const file = e.dataTransfer.files[0]
-    if (file) {
-      setUploadedFile(file.name)
-      handleAnalyze(file.name)
-    }
-  }, [handleAnalyze])
+  useEffect(() => {
+    getCapabilities().then(setCapabilities).catch(err => setError(err.message))
+    refreshHistory()
+  }, [refreshHistory])
 
-  const handleFileSelect = (e) => {
-    const file = e.target.files[0]
-    if (file) {
-      setUploadedFile(file.name)
-      handleAnalyze(file.name)
+  const runAnalysis = useCallback(async (file) => {
+    setError(null)
+
+    if (!isAccepted(file.name)) {
+      setError(`Unsupported file type. Upload one of: ${ACCEPTED.join(', ')}`)
+      return
     }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setError(`"${file.name}" is ${(file.size / 1024 / 1024).toFixed(1)}MB — the limit is 25MB.`)
+      return
+    }
+
+    setFileName(file.name)
+    setBusy('analyzing')
+    setAnalysis(null)
+    try {
+      const result = await analyzeDeck(file, {
+        eventId: EVENT_ID,
+        submissionId: submissionId.trim() || undefined,
+      })
+      setAnalysis(result)
+      refreshHistory()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(null)
+    }
+  }, [submissionId, refreshHistory])
+
+  const loadFromHistory = useCallback(async (analysisId) => {
+    setError(null)
+    setBusy('loading')
+    try {
+      const result = await getAnalysis(analysisId)
+      setAnalysis(result)
+      setFileName(result.deck?.filename ?? null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(null)
+    }
+  }, [])
+
+  const rerun = useCallback(async () => {
+    if (!analysis?.deck_id) return
+    setError(null)
+    setBusy('reanalyzing')
+    try {
+      const result = await reanalyzeDeck(analysis.deck_id)
+      setAnalysis(result)
+      refreshHistory()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(null)
+    }
+  }, [analysis, refreshHistory])
+
+  const handleDrop = useCallback((event) => {
+    event.preventDefault()
+    setDragOver(false)
+    const file = event.dataTransfer.files?.[0]
+    if (file) runAnalysis(file)
+  }, [runAnalysis])
+
+  const handleSelect = (event) => {
+    const file = event.target.files?.[0]
+    if (file) runAnalysis(file)
+    event.target.value = ''  // allow re-selecting the same file
   }
+
+  const textOnlyMode = capabilities && !capabilities.pptx_to_pdf_conversion
 
   return (
     <div className="view-enter space-y-6">
-      {/* Dropzone Header Card */}
-      <div className={`p-6 rounded-2xl border transition-all ${
+      {/* Upload panel */}
+      <div className={`rounded-2xl border p-6 ${
         G ? 'bg-[#0f172a] text-white border-white/10 shadow-xl' : 'bg-white text-slate-900 border-slate-200 shadow-md'
       }`}>
-        <h2 className="text-xl font-black mb-1">AI PPT Pitch Deck Analyzer</h2>
-        <p className={`text-xs mb-4 ${G ? 'text-slate-300' : 'text-slate-600 font-medium'}`}>
-          Multimodal deck analysis, problem-solution drift detection, and template plagiarism risk scoring.
+        <h2 className="mb-1 text-xl font-black">AI Pitch Deck Analyzer</h2>
+        <p className={`mb-4 text-xs ${G ? 'text-slate-300' : 'font-medium text-slate-600'}`}>
+          Multimodal deck analysis with anchored-rubric scoring, problem-solution drift detection and
+          template plagiarism auditing.
         </p>
 
-        {/* Dropzone */}
         <div
-          className={`relative rounded-2xl border-2 border-dashed p-8 text-center transition-all cursor-pointer ${
+          className={`relative rounded-2xl border-2 border-dashed p-8 text-center transition-all ${
+            busy === 'analyzing' ? 'cursor-wait opacity-70' : 'cursor-pointer'
+          } ${
             dragOver
               ? 'border-indigo-500 bg-indigo-500/10'
               : G ? 'border-white/20 bg-white/5 hover:border-indigo-400' : 'border-slate-300 bg-slate-50 hover:border-indigo-500'
@@ -103,141 +134,141 @@ export default function PitchAnalyzer({ darkMode }) {
           onDragOver={e => { e.preventDefault(); setDragOver(true) }}
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
+          onClick={() => busy !== 'analyzing' && inputRef.current?.click()}
+          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') inputRef.current?.click() }}
+          role="button"
+          tabIndex={0}
+          aria-label="Upload a pitch deck for analysis"
+          aria-busy={busy === 'analyzing'}
         >
-          <Upload className="mx-auto h-8 w-8 text-indigo-400" />
-          <p className={`mt-2 text-xs font-bold ${G ? 'text-white' : 'text-slate-900'}`}>Drop PDF/PPT here or click to browse</p>
-          <p className="mt-1 text-[11px] text-slate-400">Max size: 25MB (.pdf, .ppt, .pptx)</p>
+          {busy === 'analyzing' ? (
+            <>
+              <Loader2 className="mx-auto h-8 w-8 animate-spin text-indigo-400" />
+              <p className="mt-2 text-xs font-bold text-indigo-400">Analyzing {fileName}…</p>
+              <p className="mt-1 text-[11px] text-slate-400">
+                Converting, extracting layout, then one multimodal pass. Usually 15–40 seconds.
+              </p>
+            </>
+          ) : (
+            <>
+              <Upload className="mx-auto h-8 w-8 text-indigo-400" />
+              <p className={`mt-2 text-xs font-bold ${G ? 'text-white' : 'text-slate-900'}`}>
+                Drop a deck here or click to browse
+              </p>
+              <p className="mt-1 text-[11px] text-slate-400">Max 25MB · .pdf, .ppt, .pptx</p>
+              {fileName && !analysis && (
+                <p className="mt-2 flex items-center justify-center gap-1 text-xs font-bold text-indigo-400">
+                  <FileText className="h-4 w-4" /> {fileName}
+                </p>
+              )}
+            </>
+          )}
           <input
+            ref={inputRef}
             type="file"
-            accept=".pdf,.ppt,.pptx"
-            onChange={handleFileSelect}
-            className="absolute inset-0 opacity-0 cursor-pointer"
+            accept={ACCEPTED.join(',')}
+            onChange={handleSelect}
+            className="hidden"
           />
-          {uploadedFile && (
-            <p className="mt-2 text-xs text-indigo-400 font-bold flex items-center justify-center gap-1">
-              <FileText className="h-4 w-4" /> {uploadedFile}
-            </p>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <label className="flex-1 min-w-[200px]">
+            <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-400">
+              Submission ID (optional)
+            </span>
+            <input
+              type="text"
+              value={submissionId}
+              onChange={e => setSubmissionId(e.target.value)}
+              placeholder="e.g. team-midnight-ciphers"
+              className={`w-full rounded-xl border p-2.5 text-xs font-medium outline-none focus:border-indigo-500 ${
+                G ? 'border-white/15 bg-white/5 text-white placeholder:text-slate-500'
+                  : 'border-slate-300 bg-slate-50 text-slate-900 placeholder:text-slate-400'
+              }`}
+            />
+          </label>
+          {analysis && (
+            <button
+              onClick={rerun}
+              disabled={busy !== null}
+              className="btn-solid-white flex items-center gap-2 px-4 py-2.5 text-xs font-extrabold"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${busy === 'reanalyzing' ? 'animate-spin' : ''}`} />
+              {busy === 'reanalyzing' ? 'Re-scoring…' : 'Re-run scoring'}
+            </button>
           )}
         </div>
 
-        {/* Sample Decks */}
-        <div className="mt-4">
-          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Or analyze a pre-loaded sample deck:</p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {SAMPLE_DECKS.map(deck => (
-              <button
-                key={deck.id}
-                onClick={() => handleAnalyze(deck.name)}
-                disabled={analyzing}
-                className={`p-3 rounded-xl border text-left transition-all ${
-                  selectedDeck === deck.name
-                    ? 'border-indigo-500 bg-indigo-500/15'
-                    : G ? 'border-white/10 bg-white/5 hover:bg-white/10' : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
-                }`}
-              >
-                <div className="font-extrabold text-xs text-indigo-400">{deck.name}</div>
-                <div className="text-[11px] text-slate-400 mt-0.5">{deck.desc}</div>
-              </button>
-            ))}
-          </div>
-        </div>
+        {capabilities && (
+          <p className="mt-3 flex items-start gap-1.5 text-[10px] leading-relaxed text-slate-500">
+            <Info className="mt-px h-3 w-3 shrink-0" />
+            {textOnlyMode
+              ? 'LibreOffice not detected: PowerPoint decks are analysed from extracted text and layout metadata, not rendered visuals.'
+              : 'PowerPoint decks are converted to PDF, so slide layout and diagrams are analysed alongside the text.'}
+          </p>
+        )}
 
-        {analyzing && (
-          <div className="mt-4 flex items-center justify-center gap-2 text-indigo-400 text-xs font-bold animate-pulse">
-            <Sparkles className="h-4 w-4" /> Multimodal AI analyzing {selectedDeck}...
+        {error && (
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-600">
+            <AlertCircle className="mt-px h-4 w-4 shrink-0" />
+            <div>
+              <p className="font-extrabold">Analysis failed</p>
+              <p className="mt-0.5 leading-relaxed">{error}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Previously analysed decks */}
+        {history.length > 0 && (
+          <div className="mt-5 border-t border-slate-500/20 pt-4">
+            <p className="mb-2 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+              <History className="h-3.5 w-3.5" /> Previously analysed
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {history.map(item => (
+                <button
+                  key={item.id}
+                  onClick={() => loadFromHistory(item.id)}
+                  disabled={busy !== null}
+                  className={`rounded-xl border p-3 text-left transition-all disabled:opacity-50 ${
+                    analysis?.id === item.id
+                      ? 'border-indigo-500 bg-indigo-500/15'
+                      : G ? 'border-white/10 bg-white/5 hover:bg-white/10' : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[11px] font-extrabold text-indigo-500">
+                      {item.submission_id || 'unlinked'}
+                    </span>
+                    <span className="shrink-0 text-xs font-black">{item.overall_score}</span>
+                  </div>
+                  <div className="mt-0.5 text-[10px] text-slate-500">
+                    {item.flag_count} flag{item.flag_count === 1 ? '' : 's'} ·{' '}
+                    {new Date(item.analyzed_at).toLocaleString()}
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
 
-      {/* Scorecard Metric Cards (Checklist Requirement) */}
-      {showResults && (
-        <div className="space-y-6 view-enter">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {SCORECARD.map(s => (
-              <div key={s.metric} className={`p-4 rounded-2xl border ${
-                G ? 'glass border-white/10 text-white' : 'glass-light border-slate-200 text-slate-900 bg-white/95'
-              }`}>
-                <div className="text-[10px] font-extrabold uppercase text-slate-400">{s.metric}</div>
-                <div className="text-3xl font-black text-indigo-400 mt-1">{s.score}<span className="text-sm text-slate-400">/100</span></div>
-                <div className="h-1.5 w-full rounded-full bg-slate-700/30 overflow-hidden mt-2">
-                  <div className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full" style={{ width: `${s.score}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
+      {busy === 'loading' && (
+        <div className="flex items-center justify-center gap-2 py-8 text-xs font-bold text-indigo-400">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading analysis…
+        </div>
+      )}
 
-          {/* Plagiarism & Drift Detector Section */}
-          <div className="grid gap-6 lg:grid-cols-12">
-            {/* Drift Detector Card */}
-            <div className={`lg:col-span-7 p-6 rounded-2xl border ${
-              G ? 'bg-[#0f172a] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-md'
-            }`}>
-              <div className="flex items-center justify-between border-b pb-3 border-slate-300/30 mb-4">
-                <h3 className="text-base font-black flex items-center gap-2">
-                  <AlertTriangle className="h-5 w-5 text-amber-400" />
-                  Problem-Solution Drift Detector
-                </h3>
-                <span className="rounded-full bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-0.5 text-xs font-extrabold text-emerald-400">
-                  Plagiarism Risk: Low (4%)
-                </span>
-              </div>
+      {analysis && busy !== 'analyzing' && <AnalysisResult analysis={analysis} darkMode={G} />}
 
-              <div className="space-y-3">
-                {DRIFT_FLAGS.map((flag, i) => (
-                  <div key={i} className={`p-3.5 rounded-xl border text-xs space-y-1 ${
-                    flag.type === 'warning'
-                      ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
-                      : flag.type === 'info'
-                        ? 'border-indigo-500/30 bg-indigo-500/10 text-indigo-300'
-                        : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                  }`}>
-                    <div className="font-extrabold flex items-center justify-between">
-                      <span>{flag.slide}</span>
-                      <span className="uppercase text-[9px] px-2 py-0.5 rounded bg-black/20">{flag.type}</span>
-                    </div>
-                    <p className="text-[11px] leading-relaxed">{flag.issue}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* AI Generated Feedback Section */}
-            <div className={`lg:col-span-5 p-6 rounded-2xl border ${
-              G ? 'bg-[#0f172a] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-md'
-            }`}>
-              <h3 className="text-base font-black flex items-center gap-2 mb-3">
-                <Sparkles className="h-5 w-5 text-purple-400" />
-                AI Generated Deck Improvements
-              </h3>
-
-              <ul className="space-y-2.5 text-xs">
-                {AI_FEEDBACK_BULLETS.map((bullet, i) => (
-                  <li key={i} className="flex items-start gap-2 leading-relaxed">
-                    <CheckCircle2 className="h-4 w-4 text-purple-400 shrink-0 mt-0.5" />
-                    <span className={G ? 'text-slate-200' : 'text-slate-700 font-medium'}>{bullet}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          {/* Slide-by-Slide Summary (Checklist Requirement) */}
-          <div className={`p-6 rounded-2xl border ${
-            G ? 'bg-[#0f172a] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-md'
-          }`}>
-            <h3 className="text-base font-black mb-4">Slide-by-Slide Content Breakdown</h3>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {SLIDE_SUMMARIES.map(s => (
-                <div key={s.num} className={`p-4 rounded-xl border ${
-                  G ? 'border-white/10 bg-white/5' : 'border-slate-200 bg-slate-50'
-                }`}>
-                  <span className="text-[10px] font-extrabold text-indigo-400">{s.num}</span>
-                  <h4 className="font-extrabold text-xs mt-1">{s.title}</h4>
-                  <p className="text-[11px] text-slate-400 mt-1">{s.summary}</p>
-                </div>
-              ))}
-            </div>
-          </div>
+      {!analysis && !busy && !error && (
+        <div className={`rounded-2xl border border-dashed p-10 text-center ${
+          G ? 'border-white/10 text-slate-400' : 'border-slate-300 text-slate-500'
+        }`}>
+          <Sparkles className="mx-auto h-6 w-6 text-indigo-400" />
+          <p className="mt-2 text-xs font-bold">No analysis loaded</p>
+          <p className="mt-1 text-[11px]">Upload a deck above, or open one you analysed earlier.</p>
         </div>
       )}
     </div>

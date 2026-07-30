@@ -13,11 +13,13 @@ import MercorExploreView  from './components/MercorExploreView'
 import TuringJobCloud     from './components/TuringJobCloud'
 import CodilitySandboxView from './components/CodilitySandboxView'
 import ApplicationTracker  from './components/ApplicationTracker'
+import ResumeBuilder       from './components/ResumeBuilder'
 import ErrorBoundary      from './components/ErrorBoundary'
 
 const VIEWS = {
   candidate: CandidateHub,         // Profile / Settings
   home:      CandidateHub,         // Portal Home
+  resume:    ResumeBuilder,        // AI Resume & Portfolio Builder (Module 3)
   recruiter: RecruiterStudio,       // Recruiter Studio
   trugen:    TruGenInterview,      // TruGen AI Video Interview
   pitch:     PitchAnalyzer,        // Pitch Deck Analyzer

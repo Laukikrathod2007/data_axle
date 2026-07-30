@@ -1,9 +1,10 @@
-import { Compass, Home, User, FileText, Brain, Video, Shield, Trophy, Bot, BarChart3 } from 'lucide-react'
+import { Compass, Home, User, FileText, Brain, Video, Shield, Trophy, Bot, BarChart3, FileEdit } from 'lucide-react'
 
 const APPLICANT_NAV = [
   { id: 'mercor',    label: 'Explore',      icon: Compass  },
   { id: 'home',      label: 'Home',         icon: Home     },
   { id: 'candidate', label: 'Profile',      icon: User     },
+  { id: 'resume',    label: 'Resume',       icon: FileEdit },
   { id: 'tracker',   label: 'Applications', icon: FileText },
 ]
 

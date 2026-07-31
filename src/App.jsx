@@ -15,6 +15,7 @@ import CodilitySandboxView from './components/CodilitySandboxView'
 import SkillVerifyHub     from './components/SkillVerifyHub'
 import ApplicationTracker  from './components/ApplicationTracker'
 import ResumeBuilder       from './components/ResumeBuilder'
+import TeamContribAnalysis from './components/TeamContribAnalysis'
 import ErrorBoundary      from './components/ErrorBoundary'
 
 const VIEWS = {
@@ -32,6 +33,7 @@ const VIEWS = {
   turing:      TuringJobCloud,       // Developer Cloud
   codility:    SkillVerifyHub,       // Code Sandbox IDE (Skill Verify Hub)
   tracker:     ApplicationTracker,   // Application Tracker
+  teamcontrib: TeamContribAnalysis,  // Module 8: Team Contribution Analysis
 }
 
 export default function App() {

@@ -1,267 +1,663 @@
-import { useState } from 'react'
+/**
+ * Module 10 — Data Axle Trust & Git-Forensics Fraud Guard.
+ * Wired to /api/v1/trust. HackerRank-flavoured layout.
+ */
+
+import { useCallback, useEffect, useState } from 'react'
 import {
-  Shield, CheckCircle2, AlertTriangle, Key, Hash, GitCommit, Search, RefreshCw, XCircle
+  GitCommit, Hash, Users, ShieldAlert, RefreshCw, Search, Upload, Info, FileCheck2, Loader2,
 } from 'lucide-react'
 import {
-  AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  BarChart, Bar,
-} from 'recharts'
+  Badge, Card, CoverageNote, EmptyState, ErrorBanner, Field, PageHeader, Row,
+  ScoreRing, Spinner, Stat, Table, Tabs,
+} from './hr/UI'
+import * as trust from '../lib/trustApi'
 
-const ORGANIC_DATA = Array.from({ length: 90 }, (_, i) => ({
-  day: i + 1,
-  commits: Math.floor(Math.random() * 8) + 2,
-}))
-
-const FAKE_DATA = [
-  { day: 1, commits: 0 }, { day: 2, commits: 0 }, { day: 3, commits: 0 },
-  { day: 4, commits: 0 }, { day: 5, commits: 10000 }, { day: 6, commits: 0 },
+const TABS = [
+  { id: 'authenticity', label: 'Authenticity' },
+  { id: 'forensics', label: 'Git-Forensics' },
+  { id: 'certificates', label: 'Certificates' },
+  { id: 'duplicates', label: 'Duplicate Profiles' },
 ]
 
-const DEFAULT_HASH = 'a7f3b2c8d9e1f4a6b5c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8'
+const fmt = (n) => (n === null || n === undefined ? '—' : n)
 
-const SUMMARY_TABLE = [
-  { check: 'GitHub Commit Velocity (90 Days)', status: 'PASS', detail: 'Organic interval Δt = 4.2h avg' },
-  { check: 'Ed25519 SHA-256 Merkle Root', status: 'PASS', detail: 'Hash signature validated on-chain' },
-  { check: 'Git GPG Signature Verification', status: 'PASS', detail: 'RSA 4096-bit key verified via Keybase' },
-  { check: 'Codility IDE Plagiarism Check', status: 'PASS', detail: '0% syntax duplication found' },
-  { check: 'TruGen Video Deepfake Audit', status: 'PASS', detail: 'Gaze stability 98.4%, 0 synthesis flags' },
-]
+export default function FraudGuard() {
+  const [tab, setTab] = useState('authenticity')
+  const [caps, setCaps] = useState(null)
+  const [overview, setOverview] = useState(null)
+  const [error, setError] = useState(null)
 
-export default function FraudGuard({ darkMode }) {
-  const [verifying, setVerifying] = useState(false)
-  const [verified, setVerified] = useState(true)
-  const [gpgVerified, setGpgVerified] = useState(true)
-  const [inputHash, setInputHash] = useState(DEFAULT_HASH)
+  const refreshOverview = useCallback(async () => {
+    try {
+      setOverview(await trust.getOverview({ limit: 20 }))
+    } catch (err) {
+      setError(err)
+    }
+  }, [])
 
-  const G = darkMode
+  useEffect(() => {
+    trust.getCapabilities().then(setCaps).catch(setError)
+    refreshOverview()
+  }, [refreshOverview])
 
-  const handleVerify = () => {
-    setVerifying(true)
-    setTimeout(() => {
-      setVerifying(false)
-      setVerified(true)
-    }, 1200)
+  return (
+    <div className="hr-scope view-enter">
+      <PageHeader
+        badge="Module 10"
+        title="Trust & Git-Forensics Fraud Guard"
+        subtitle="Aggregates integrity signals from every module and adds commit-velocity forensics plus cryptographic certificate checks. Every output is an advisory risk signal — never an automatic rejection."
+        actions={
+          <button onClick={refreshOverview} className="hr-btn hr-btn-ghost hr-btn-sm">
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+          </button>
+        }
+      />
+
+      <ErrorBanner error={error} onDismiss={() => setError(null)} />
+
+      {caps && !caps.git_forensics.github_token_configured && (
+        <div className="hr-card mt-4 border-l-[3px] border-l-[var(--hr-amber)] p-3.5">
+          <div className="flex items-start gap-2">
+            <Info className="mt-px h-4 w-4 shrink-0 text-[var(--hr-amber)]" />
+            <p className="hr-sub">
+              <span className="font-semibold text-[var(--hr-ink)]">No GITHUB_TOKEN configured.</span>{' '}
+              GitHub allows {caps.git_forensics.rate_limit_per_hour} requests/hour unauthenticated and
+              forensics spends one per commit — roughly two runs an hour before a rate limit.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-5">
+        <Tabs tabs={TABS} active={tab} onChange={setTab} />
+      </div>
+
+      <div className="mt-5 space-y-5">
+        {tab === 'authenticity' && <AuthenticityTab overview={overview} onError={setError} onChanged={refreshOverview} />}
+        {tab === 'forensics' && <ForensicsTab onError={setError} onChanged={refreshOverview} />}
+        {tab === 'certificates' && <CertificatesTab caps={caps} onError={setError} onChanged={refreshOverview} />}
+        {tab === 'duplicates' && <DuplicatesTab onError={setError} onChanged={refreshOverview} />}
+      </div>
+    </div>
+  )
+}
+
+/* ─────────────────────────────────────────── Authenticity ── */
+
+function AuthenticityTab({ overview, onError, onChanged }) {
+  const [candidateId, setCandidateId] = useState('')
+  const [record, setRecord] = useState(null)
+  const [signals, setSignals] = useState([])
+  const [busy, setBusy] = useState(false)
+
+  const load = async (id, { recompute = false, withSummary = false } = {}) => {
+    const target = (id || '').trim()
+    if (!target) return
+    setBusy(true)
+    try {
+      const result = recompute
+        ? await trust.recomputeAuthenticity(target, { withSummary })
+        : await trust.getAuthenticity(target)
+      setRecord(result)
+      setSignals(await trust.listCandidateSignals(target))
+      onChanged()
+    } catch (err) {
+      onError(err)
+      setRecord(null)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
-    <div className="view-enter space-y-6">
-      {/* ── OVERALL AUTHENTICITY SCORE & DATA HYGIENE (Checklist Req) ── */}
-      <div className={`p-6 rounded-2xl border transition-all ${
-        G ? 'bg-[#0f172a] text-white border-white/10 shadow-xl' : 'bg-white text-slate-900 border-slate-200 shadow-md'
-      }`}>
-        <div className="flex flex-col items-center gap-6 sm:flex-row">
-          {/* Gauge */}
-          <div className="relative h-36 w-36 shrink-0">
-            <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90">
-              <circle cx="80" cy="80" r="70" fill="none" stroke={G ? 'rgba(255,255,255,0.08)' : '#e2e8f0'} strokeWidth="12" />
-              <circle
-                cx="80" cy="80" r="70" fill="none"
-                stroke="url(#trustGradient)" strokeWidth="12"
-                strokeDasharray={`${98 * 4.4} ${100 * 4.4}`}
-                strokeLinecap="round"
+    <>
+      <Card title="Candidate Authenticity Score" subtitle="Weighted aggregation of every signal recorded for a candidate.">
+        <form
+          className="flex flex-wrap items-end gap-3"
+          onSubmit={(e) => { e.preventDefault(); load(candidateId) }}
+        >
+          <div className="min-w-[240px] flex-1">
+            <Field label="Candidate ID">
+              <input
+                className="hr-input"
+                value={candidateId}
+                onChange={e => setCandidateId(e.target.value)}
+                placeholder="e.g. cand-aayush"
               />
-              <defs>
-                <linearGradient id="trustGradient">
-                  <stop offset="0%" stopColor="#10b981" />
-                  <stop offset="100%" stopColor="#3b82f6" />
-                </linearGradient>
-              </defs>
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-3xl font-black text-emerald-400">98%</span>
-              <span className="text-[10px] font-extrabold uppercase text-slate-400">Authentic</span>
-            </div>
+            </Field>
           </div>
+          <button type="submit" disabled={busy || !candidateId.trim()} className="hr-btn hr-btn-primary">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} Look up
+          </button>
+          <button
+            type="button"
+            disabled={busy || !candidateId.trim()}
+            onClick={() => load(candidateId, { recompute: true })}
+            className="hr-btn hr-btn-ghost"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Recompute
+          </button>
+          <button
+            type="button"
+            disabled={busy || !candidateId.trim()}
+            onClick={() => load(candidateId, { recompute: true, withSummary: true })}
+            className="hr-btn hr-btn-ghost"
+            title="Costs one Gemini call"
+          >
+            AI summary
+          </button>
+        </form>
 
-          <div className="flex-1 text-center sm:text-left space-y-2">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <h2 className="text-2xl font-black">Candidate Authenticity & Trust Index</h2>
-              <span className="rounded-full bg-emerald-500/20 border border-emerald-500/30 px-3 py-1 text-xs font-extrabold text-emerald-400">
-                Data Hygiene Score: 97.4%
-              </span>
+        {record && (
+          <div className="mt-5 border-t border-[var(--hr-line)] pt-5">
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+              <ScoreRing value={record.score} label="Authentic" />
+              <div className="flex-1 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={trust.RISK_TONE[record.severity] ?? 'grey'}>{record.severity}</Badge>
+                  <Badge tone="grey">{record.recommendation.replace(/_/g, ' ')}</Badge>
+                  <span className="text-[12px] text-[var(--hr-ink-soft)]">
+                    {record.signals_considered} signal{record.signals_considered === 1 ? '' : 's'} considered
+                  </span>
+                </div>
+                <p className="hr-sub">{record.summary}</p>
+                <p className="text-[11px] text-[var(--hr-ink-faint)]">
+                  Summary source: {record.summary_source}
+                </p>
+              </div>
             </div>
 
-            <p className={`text-xs ${G ? 'text-slate-300' : 'text-slate-600 font-medium'}`}>
-              Data Axle Trust & Git-Forensics Engine checking commit timestamps, GPG keys, and SHA-256 Merkle receipts for Rohan Sharma.
-            </p>
-
-            <div className="flex flex-wrap justify-center gap-2 sm:justify-start pt-2">
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-0.5 text-xs font-bold text-emerald-400">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Identity Resolution Verified
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-0.5 text-xs font-bold text-emerald-400">
-                <CheckCircle2 className="h-3.5 w-3.5" /> 90-Day Organic Git Timeline
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-0.5 text-xs font-bold text-emerald-400">
-                <CheckCircle2 className="h-3.5 w-3.5" /> GPG Key Signed
-              </span>
+            <div className="mt-4">
+              <CoverageNote coverage={record.coverage} />
             </div>
-          </div>
-        </div>
-      </div>
 
-      {/* ── COMMIT VELOCITY MATH & TIMELINE COMPARISON (Checklist Req) ── */}
-      <div className={`p-4 rounded-xl border text-xs font-mono flex items-center justify-between ${
-        G ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' : 'border-amber-300 bg-amber-50 text-amber-900'
-      }`}>
-        <span className="font-extrabold uppercase">Git Commit Velocity Anomaly Formula:</span>
-        <span>FLAG IF: Δt &lt; 60s WITH &gt; 5,000 LOC dumped</span>
-        <span className="font-extrabold text-emerald-400">STATUS: CLEAN (0 Flags)</span>
-      </div>
+            {record.deductions.length > 0 && (
+              <div className="mt-4">
+                <div className="hr-eyebrow mb-2">Score deductions</div>
+                <Table columns={['Signal', 'Severity', 'Occurrences', 'Points', 'Example']}>
+                  {record.deductions.map(d => (
+                    <tr key={d.signal_type}>
+                      <td className="font-medium">{d.signal_type.replace(/_/g, ' ')}</td>
+                      <td><Badge tone={trust.SEVERITY_TONE[d.worst_severity] ?? 'grey'}>{d.worst_severity}</Badge></td>
+                      <td>{d.occurrences}</td>
+                      <td className="hr-mono text-[var(--hr-red)]">−{d.points}</td>
+                      <td className="max-w-[420px] text-[12px] text-[var(--hr-ink-soft)]">{d.example}</td>
+                    </tr>
+                  ))}
+                </Table>
+              </div>
+            )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className={`p-6 rounded-2xl border ${
-          G ? 'bg-[#0f172a] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-md'
-        }`}>
-          <div className="mb-4 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <GitCommit className="h-5 w-5 text-emerald-400" />
-              <h3 className="text-base font-extrabold">Organic Developer Timeline</h3>
-            </div>
-            <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-extrabold text-emerald-400">
-              PASSED (482 Commits)
-            </span>
-          </div>
-          <p className="mb-4 text-xs text-slate-400">
-            Distributed 90-day organic velocity · avg interval Δt = 4.2 hours
-          </p>
-          <ResponsiveContainer width="100%" height={180}>
-            <AreaChart data={ORGANIC_DATA}>
-              <XAxis dataKey="day" tick={{ fill: '#64748b', fontSize: 10 }} />
-              <YAxis tick={{ fill: '#64748b', fontSize: 10 }} />
-              <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8 }} />
-              <Area type="monotone" dataKey="commits" stroke="#10b981" fill="#10b981" fillOpacity={0.2} strokeWidth={2} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className={`p-6 rounded-2xl border border-red-500/30 ${
-          G ? 'bg-[#0f172a] text-white' : 'bg-white text-slate-900 shadow-md'
-        }`}>
-          <div className="mb-4 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-red-400" />
-              <h3 className="text-base font-extrabold">Fake / Bought Code Dump Pattern</h3>
-            </div>
-            <span className="rounded-full bg-red-500/20 px-2.5 py-0.5 text-xs font-extrabold text-red-400">
-              RED FLAG DETECTED
-            </span>
-          </div>
-          <p className="mb-4 text-xs text-slate-400">
-            Anomaly Spike: 10,000 lines pasted in &lt; 1 minute (Δt = 0.017 min)
-          </p>
-          <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={FAKE_DATA}>
-              <XAxis dataKey="day" tick={{ fill: '#64748b', fontSize: 10 }} />
-              <YAxis tick={{ fill: '#64748b', fontSize: 10 }} />
-              <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8 }} />
-              <Bar dataKey="commits" fill="#ef4444" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      {/* ── CERTIFICATE SHA-256 VERIFIER & GPG KEY (Checklist Req) ── */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className={`p-6 rounded-2xl border ${
-          G ? 'bg-[#0f172a] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-md'
-        }`}>
-          <h3 className="mb-4 flex items-center gap-2 text-base font-extrabold">
-            <Hash className="h-5 w-5 text-indigo-400" />
-            Certificate SHA-256 Merkle Verifier
-          </h3>
-
-          <div className="space-y-3">
-            <input
-              type="text"
-              value={inputHash}
-              onChange={e => setInputHash(e.target.value)}
-              className={`w-full rounded-xl border p-3 font-mono text-xs outline-none ${
-                G ? 'border-white/15 bg-[#080d18] text-emerald-400' : 'border-slate-300 bg-slate-50 text-emerald-700 font-bold'
-              }`}
-            />
-
-            <button
-              onClick={handleVerify}
-              disabled={verifying}
-              className="btn-indigo w-full py-2.5 text-xs font-extrabold flex items-center justify-center gap-2"
-            >
-              {verifying ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Shield className="h-4 w-4" />}
-              {verifying ? 'Validating Public Key Hash...' : 'Verify SHA-256 Certificate Hash'}
-            </button>
-
-            {verified && !verifying && (
-              <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-xs font-bold flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                Merkle root hash validated · Ed25519 signature verified on-chain
+            {signals.length > 0 && (
+              <div className="mt-5">
+                <div className="hr-eyebrow mb-2">Raw signals ({signals.length})</div>
+                <Table columns={['Module', 'Type', 'Severity', 'Source', 'Detail']}>
+                  {signals.map(s => (
+                    <tr key={s.id}>
+                      <td className="hr-mono text-[11px]">{s.module}</td>
+                      <td className="font-medium">{s.signal_type.replace(/_/g, ' ')}</td>
+                      <td><Badge tone={trust.SEVERITY_TONE[s.severity] ?? 'grey'}>{s.severity}</Badge></td>
+                      <td><Badge tone={s.source === 'ai' ? 'blue' : 'grey'}>{s.source === 'ai' ? 'AI' : 'computed'}</Badge></td>
+                      <td className="max-w-[420px] text-[12px] text-[var(--hr-ink-soft)]">{s.detail}</td>
+                    </tr>
+                  ))}
+                </Table>
               </div>
             )}
           </div>
-        </div>
+        )}
+      </Card>
 
-        {/* Git GPG Key Verification */}
-        <div className={`p-6 rounded-2xl border ${
-          G ? 'bg-[#0f172a] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-md'
-        }`}>
-          <h3 className="mb-4 flex items-center gap-2 text-base font-extrabold">
-            <Key className="h-5 w-5 text-purple-400" />
-            Git GPG Key Validation Status
-          </h3>
-
-          <div className="space-y-3 text-xs">
-            <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 flex items-center justify-between">
-              <div>
-                <p className="font-extrabold text-emerald-400">✓ GPG Signature Verified</p>
-                <p className="font-mono text-[11px] text-slate-400 mt-0.5">RSA 4096-bit · 3A7B 9C2D 4E1F 8G5H</p>
-              </div>
-              <CheckCircle2 className="h-6 w-6 text-emerald-400" />
-            </div>
-
-            <div className="space-y-2 pt-1">
-              <div className="flex justify-between">
-                <span className="text-slate-400">Signed Commits Ratio:</span>
-                <span className="font-extrabold text-emerald-400">94.2%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Key Expiry Date:</span>
-                <span className="font-bold">2027-03-15</span>
-              </div>
-            </div>
+      {overview && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Stat label="Candidates scored" value={overview.candidates_scored} />
+            <Stat label="Total signals" value={overview.total_signals} />
+            <Stat label="Clear" value={overview.by_severity?.clear ?? 0} tone="green" />
+            <Stat
+              label="Needs review"
+              value={(overview.by_severity?.medium ?? 0) + (overview.by_severity?.high ?? 0)}
+              tone="amber"
+            />
           </div>
-        </div>
-      </div>
 
-      {/* ── FRAUD RISK REPORT SUMMARY TABLE (Checklist Req) ── */}
-      <div className={`p-6 rounded-2xl border ${
-        G ? 'bg-[#0f172a] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-md'
-      }`}>
-        <h3 className="text-base font-black mb-4">Fraud Risk Report Summary Table</h3>
+          <Card title="Lowest authenticity" subtitle="Ranked ascending. Review, don't reject.">
+            {overview.needs_review.length === 0 ? (
+              <EmptyState icon={ShieldAlert} title="No candidates scored yet"
+                hint="Run a check on the other tabs, then recompute a candidate's score." />
+            ) : (
+              <Table columns={['Candidate', 'Score', 'Severity', 'Recommendation', 'Signals', 'Coverage']}>
+                {overview.needs_review.map(row => (
+                  <tr key={row.candidate_id}>
+                    <td className="hr-mono">{row.candidate_id}</td>
+                    <td className="font-semibold">{row.score}</td>
+                    <td><Badge tone={trust.RISK_TONE[row.severity] ?? 'grey'}>{row.severity}</Badge></td>
+                    <td className="text-[12px]">{row.recommendation.replace(/_/g, ' ')}</td>
+                    <td>{row.signals_considered}</td>
+                    <td>{fmt(row.coverage_pct)}%</td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </Card>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left border-collapse">
-            <thead>
-              <tr className={`border-b ${G ? 'border-white/10 text-slate-400' : 'border-slate-200 text-slate-600'}`}>
-                <th className="py-2.5 px-3">Security & Integrity Check</th>
-                <th className="py-2.5 px-3">Audit Status</th>
-                <th className="py-2.5 px-3">Detail Logs</th>
-              </tr>
-            </thead>
-            <tbody>
-              {SUMMARY_TABLE.map((row, i) => (
-                <tr key={i} className={`border-b ${G ? 'border-white/5' : 'border-slate-100'}`}>
-                  <td className="py-3 px-3 font-extrabold">{row.check}</td>
-                  <td className="py-3 px-3">
-                    <span className="rounded-full bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-400">
-                      ✓ {row.status}
-                    </span>
+          {Object.keys(overview.signals_by_type ?? {}).length > 0 && (
+            <Card title="Signals by type">
+              <div className="space-y-2.5">
+                {Object.entries(overview.signals_by_type).map(([type, count]) => {
+                  const max = Math.max(...Object.values(overview.signals_by_type))
+                  return (
+                    <div key={type} className="flex items-center gap-3">
+                      <span className="w-[230px] shrink-0 text-[12px] text-[var(--hr-ink)]">
+                        {type.replace(/_/g, ' ')}
+                      </span>
+                      <div className="hr-meter flex-1">
+                        <span style={{ width: `${(count / max) * 100}%`, background: 'var(--hr-blue)' }} />
+                      </div>
+                      <span className="hr-mono w-8 text-right text-[12px]">{count}</span>
+                    </div>
+                  )
+                })}
+              </div>
+            </Card>
+          )}
+        </>
+      )}
+    </>
+  )
+}
+
+/* ───────────────────────────────────────────── Forensics ── */
+
+function ForensicsTab({ onError, onChanged }) {
+  const [form, setForm] = useState({ repo: '', candidateId: '', submissionId: '', maxCommits: 20 })
+  const [result, setResult] = useState(null)
+  const [runs, setRuns] = useState([])
+  const [busy, setBusy] = useState(false)
+
+  const loadRuns = useCallback(async () => {
+    try {
+      setRuns(await trust.listGitForensics({ limit: 10 }))
+    } catch { /* supplementary */ }
+  }, [])
+
+  useEffect(() => { loadRuns() }, [loadRuns])
+
+  const run = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      const data = await trust.runGitForensics({
+        repo: form.repo,
+        candidateId: form.candidateId,
+        submissionId: form.submissionId,
+        maxCommits: Number(form.maxCommits) || undefined,
+      })
+      setResult(data)
+      loadRuns()
+      onChanged()
+    } catch (err) {
+      onError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+
+  return (
+    <>
+      <Card
+        title="Commit velocity analysis"
+        subtitle="Δt = t[i+1] − t[i] against hand-written lines added. Vendored files, merges and the initial commit are handled separately to avoid false positives."
+      >
+        <form onSubmit={run} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Repository" hint="GitHub URL or owner/repo">
+            <input className="hr-input" value={form.repo} onChange={set('repo')} placeholder="octocat/Spoon-Knife" required />
+          </Field>
+          <Field label="Candidate ID (optional)">
+            <input className="hr-input" value={form.candidateId} onChange={set('candidateId')} placeholder="cand-aayush" />
+          </Field>
+          <Field label="Submission key (optional)" hint="Links the result to Module 11">
+            <input className="hr-input" value={form.submissionId} onChange={set('submissionId')} placeholder="team-meditriage" />
+          </Field>
+          <Field label="Max commits" hint="One API call each">
+            <input className="hr-input" type="number" min="5" max="100" value={form.maxCommits} onChange={set('maxCommits')} />
+          </Field>
+          <div className="sm:col-span-2 lg:col-span-4">
+            <button type="submit" disabled={busy || !form.repo.trim()} className="hr-btn hr-btn-primary">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <GitCommit className="h-4 w-4" />}
+              {busy ? 'Analysing commits…' : 'Run forensics'}
+            </button>
+          </div>
+        </form>
+      </Card>
+
+      {result && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Stat
+              label="Organic score"
+              value={fmt(result.organic_score)}
+              unit={result.organic_score !== null ? '/100' : ''}
+              meter={result.organic_score ?? 0}
+              tone={result.organic_score === null ? undefined : result.organic_score >= 75 ? 'green' : result.organic_score >= 45 ? 'amber' : 'red'}
+              hint={result.organic_score === null ? 'Empty repository — no commits to judge' : undefined}
+            />
+            <Stat label="Commits analysed" value={result.commits_analyzed} hint={`${result.contributors} contributor(s)`} />
+            <Stat label="Code dumps" value={result.dump_commits} tone={result.dump_commits > 0 ? 'red' : 'green'} />
+            <Stat
+              label="Signatures verified"
+              value={`${result.verified_signatures}/${result.commits_analyzed}`}
+              hint={`${result.signature.verified_pct}% — unsigned commits are normal`}
+            />
+          </div>
+
+          <Card title={`Findings — ${result.repo_full_name}`} subtitle={`Branch ${result.default_branch} · history spans ${result.history_span_hours}h`}>
+            {result.findings.length === 0 ? (
+              <EmptyState icon={FileCheck2} title="No integrity findings"
+                hint="Commit pattern looks consistent with organic development." />
+            ) : (
+              <Table columns={['Severity', 'Type', 'Detail']}>
+                {result.findings.map((f, i) => (
+                  <tr key={i}>
+                    <td><Badge tone={trust.SEVERITY_TONE[f.severity] ?? 'grey'}>{f.severity}</Badge></td>
+                    <td className="font-medium">{f.type.replace(/_/g, ' ')}</td>
+                    <td className="text-[12px] text-[var(--hr-ink-soft)]">{f.detail}</td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </Card>
+
+          <Card title="Commit timeline" subtitle="Oldest first. Δt is the gap from the previous commit." padded={false}>
+            <Table columns={['SHA', 'Author', 'Δt', 'Source lines', 'Files', 'Verdict', 'Message']}>
+              {result.velocity.map(row => (
+                <tr key={row.sha}>
+                  <td className="hr-mono">{row.sha}</td>
+                  <td className="text-[12px]">{row.author || '—'}</td>
+                  <td className="hr-mono text-[11px]">
+                    {row.delta_seconds === null ? 'initial' : `${formatDelta(row.delta_seconds)}`}
                   </td>
-                  <td className="py-3 px-3 text-slate-400">{row.detail}</td>
+                  <td className="hr-mono">+{row.source_additions}</td>
+                  <td className="hr-mono">{row.files_changed}</td>
+                  <td>
+                    {row.severity === 'ok'
+                      ? <Badge tone="green">ok</Badge>
+                      : <Badge tone={trust.SEVERITY_TONE[row.severity] ?? 'grey'}>{row.severity}</Badge>}
+                  </td>
+                  <td className="max-w-[280px] truncate text-[12px] text-[var(--hr-ink-soft)]">{row.message}</td>
                 </tr>
               ))}
-            </tbody>
-          </table>
+            </Table>
+          </Card>
+        </>
+      )}
+
+      {runs.length > 0 && (
+        <Card title="Recent runs" padded={false}>
+          <Table columns={['Repository', 'Candidate', 'Commits', 'Organic', 'Dumps', 'Analysed']}>
+            {runs.map(r => (
+              <tr key={r.id} className="cursor-pointer" onClick={() => setResult(r)}>
+                <td className="hr-mono">{r.repo_full_name}</td>
+                <td className="text-[12px]">{r.candidate_id || '—'}</td>
+                <td>{r.commits_analyzed}</td>
+                <td className="font-semibold">{fmt(r.organic_score)}</td>
+                <td>{r.dump_commits}</td>
+                <td className="text-[12px] text-[var(--hr-ink-faint)]">{new Date(r.analyzed_at).toLocaleString()}</td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      )}
+    </>
+  )
+}
+
+function formatDelta(seconds) {
+  if (seconds < 90) return `${Math.round(seconds)}s`
+  if (seconds < 5400) return `${(seconds / 60).toFixed(1)}m`
+  if (seconds < 172800) return `${(seconds / 3600).toFixed(1)}h`
+  return `${(seconds / 86400).toFixed(1)}d`
+}
+
+/* ────────────────────────────────────────── Certificates ── */
+
+function CertificatesTab({ caps, onError, onChanged }) {
+  const [file, setFile] = useState(null)
+  const [form, setForm] = useState({ candidateId: '', issuer: '', credentialId: '', holder: '' })
+  const [result, setResult] = useState(null)
+  const [issuers, setIssuers] = useState(null)
+  const [list, setList] = useState([])
+  const [busy, setBusy] = useState(false)
+
+  const reload = useCallback(async () => {
+    try {
+      setList(await trust.listCertificates({ limit: 20 }))
+    } catch { /* supplementary */ }
+  }, [])
+
+  useEffect(() => {
+    trust.listIssuers().then(setIssuers).catch(() => {})
+    reload()
+  }, [reload])
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!file) return
+    setBusy(true)
+    try {
+      const data = await trust.verifyCertificate(file, form)
+      setResult(data)
+      reload()
+      onChanged()
+    } catch (err) {
+      onError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+
+  return (
+    <>
+      <div className="hr-card border-l-[3px] border-l-[var(--hr-blue)] p-3.5">
+        <div className="flex items-start gap-2">
+          <Info className="mt-px h-4 w-4 shrink-0 text-[var(--hr-blue)]" />
+          <p className="hr-sub">
+            <span className="font-semibold text-[var(--hr-ink)]">Measured limitation.</span>{' '}
+            Coursera returns HTTP 200 and echoes a fabricated ID back in the page body; Credly returns an
+            empty JS shell. An HTTP probe can prove a credential <em>absent</em> (a real 404) but cannot
+            prove one valid, so nothing is auto-marked verified. Actionable outcomes are
+            “not found at issuer” and “same file as another candidate”.
+          </p>
         </div>
       </div>
-    </div>
+
+      <Card title="Verify a certificate" subtitle="SHA-256 fingerprint plus an issuer-verifier probe where one exists.">
+        <form onSubmit={submit} className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Certificate file" hint="PDF, PNG, JPG or WEBP · max 10MB">
+              <input
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp"
+                onChange={e => setFile(e.target.files?.[0] ?? null)}
+                className="hr-input"
+              />
+            </Field>
+            <Field label="Candidate ID">
+              <input className="hr-input" value={form.candidateId} onChange={set('candidateId')} placeholder="cand-aayush" />
+            </Field>
+            <Field label="Issuer">
+              <select className="hr-select" value={form.issuer} onChange={set('issuer')}>
+                <option value="">Auto-detect</option>
+                {(issuers?.issuers ?? []).map(i => (
+                  <option key={i.key} value={i.key}>
+                    {i.name}{i.has_public_verifier ? '' : ' (manual review)'}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Credential ID">
+              <input className="hr-input hr-mono" value={form.credentialId} onChange={set('credentialId')} placeholder="ABC123XYZ" />
+            </Field>
+          </div>
+          <button type="submit" disabled={busy || !file} className="hr-btn hr-btn-primary">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+            {busy ? 'Verifying…' : 'Hash & verify'}
+          </button>
+        </form>
+
+        {result && (
+          <div className="mt-5 border-t border-[var(--hr-line)] pt-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={trust.CERT_STATUS_TONE[result.status] ?? 'grey'}>
+                {trust.CERT_STATUS_LABEL[result.status] ?? result.status}
+              </Badge>
+              {result.requires_manual_review && <Badge tone="amber">Manual review required</Badge>}
+              <Badge tone="grey">{result.issuer}</Badge>
+            </div>
+            <div className="mt-3 grid gap-x-8 sm:grid-cols-2">
+              <Row label="SHA-256"><span className="hr-mono text-[11px]">{result.file_sha256.slice(0, 32)}…</span></Row>
+              <Row label="Credential ID"><span className="hr-mono">{result.credential_id || '—'}</span></Row>
+              <Row label="Public verifier">{result.has_public_verifier ? 'yes' : 'no'}</Row>
+              <Row label="File size">{(result.file_size_bytes / 1024).toFixed(1)} KB</Row>
+            </div>
+            {result.evidence?.conclusion && (
+              <p className="hr-sub mt-2">{result.evidence.conclusion}</p>
+            )}
+          </div>
+        )}
+      </Card>
+
+      <Card title="Submitted certificates" padded={false}>
+        {list.length === 0 ? (
+          <EmptyState icon={Hash} title="No certificates submitted yet" />
+        ) : (
+          <Table columns={['File', 'Candidate', 'Issuer', 'Credential', 'Status', 'SHA-256']}>
+            {list.map(c => (
+              <tr key={c.id}>
+                <td className="max-w-[200px] truncate font-medium">{c.filename}</td>
+                <td className="hr-mono text-[12px]">{c.candidate_id || '—'}</td>
+                <td className="text-[12px]">{c.issuer}</td>
+                <td className="hr-mono text-[11px]">{c.credential_id || '—'}</td>
+                <td>
+                  <Badge tone={trust.CERT_STATUS_TONE[c.status] ?? 'grey'}>
+                    {trust.CERT_STATUS_LABEL[c.status] ?? c.status}
+                  </Badge>
+                </td>
+                <td className="hr-mono text-[11px] text-[var(--hr-ink-faint)]">{c.file_sha256.slice(0, 16)}…</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+
+      {caps && (
+        <Card title="Issuers with a public verifier">
+          <div className="flex flex-wrap gap-2">
+            {caps.certificates.issuers_with_public_verifier.map(name => (
+              <Badge key={name} tone="green">{name}</Badge>
+            ))}
+          </div>
+          <p className="hr-sub mt-3">{caps.certificates.note}</p>
+        </Card>
+      )}
+    </>
+  )
+}
+
+/* ─────────────────────────────────────────── Duplicates ── */
+
+function DuplicatesTab({ onError, onChanged }) {
+  const [form, setForm] = useState({
+    candidateId: '', fullName: '', email: '', phone: '', githubUsername: '', resumeText: '',
+  })
+  const [result, setResult] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      setResult(await trust.scanDuplicates(form))
+      onChanged()
+    } catch (err) {
+      onError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+
+  return (
+    <>
+      <Card
+        title="Duplicate profile scan"
+        subtitle="Exact matching on normalised email (Gmail dots and +tags folded), phone (last 10 digits) and GitHub handle, plus fuzzy name and resume overlap."
+      >
+        <form onSubmit={submit} className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="Candidate ID *">
+              <input className="hr-input" value={form.candidateId} onChange={set('candidateId')} required placeholder="cand-a" />
+            </Field>
+            <Field label="Full name">
+              <input className="hr-input" value={form.fullName} onChange={set('fullName')} placeholder="Priya Sharma" />
+            </Field>
+            <Field label="Email">
+              <input className="hr-input" value={form.email} onChange={set('email')} placeholder="priya.sharma@gmail.com" />
+            </Field>
+            <Field label="Phone">
+              <input className="hr-input" value={form.phone} onChange={set('phone')} placeholder="+91 98765 43210" />
+            </Field>
+            <Field label="GitHub username">
+              <input className="hr-input" value={form.githubUsername} onChange={set('githubUsername')} placeholder="priyasharma" />
+            </Field>
+          </div>
+          <Field label="Resume text (optional)" hint="Used for shingle overlap against other candidates">
+            <textarea className="hr-textarea" rows={3} value={form.resumeText} onChange={set('resumeText')} />
+          </Field>
+          <button type="submit" disabled={busy || !form.candidateId.trim()} className="hr-btn hr-btn-primary">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />}
+            {busy ? 'Scanning…' : 'Record & scan'}
+          </button>
+        </form>
+      </Card>
+
+      {result && (
+        <Card
+          title={`${result.duplicate_count} possible duplicate${result.duplicate_count === 1 ? '' : 's'}`}
+          subtitle={`Compared against ${result.compared_against} other identit${result.compared_against === 1 ? 'y' : 'ies'} · ${result.similarity_method}`}
+          padded={result.duplicate_count === 0}
+        >
+          {result.duplicate_count === 0 ? (
+            <EmptyState icon={Users} title="No duplicates found" hint={result.note} />
+          ) : (
+            <Table columns={['Candidate', 'Confidence', 'Name match', 'Resume match', 'Reasons']}>
+              {result.matches.map(m => (
+                <tr key={m.candidate_id}>
+                  <td className="hr-mono">{m.candidate_id}</td>
+                  <td>
+                    <Badge tone={m.confidence === 'exact' ? 'red' : m.confidence === 'strong' ? 'amber' : 'blue'}>
+                      {m.confidence}
+                    </Badge>
+                  </td>
+                  <td className="hr-mono">{m.name_similarity_pct}%</td>
+                  <td className="hr-mono">{m.resume_similarity_pct}%</td>
+                  <td className="text-[12px] text-[var(--hr-ink-soft)]">
+                    <ul className="space-y-0.5">
+                      {m.reasons.map((r, i) => <li key={i}>· {r}</li>)}
+                    </ul>
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </Card>
+      )}
+    </>
   )
 }

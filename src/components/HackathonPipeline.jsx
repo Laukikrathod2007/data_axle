@@ -1,268 +1,722 @@
-import { useState } from 'react'
+/**
+ * Module 11 — Hackathon-to-Hiring Pipeline.
+ * Wired to /api/v1/hackathon. HackerRank-flavoured layout.
+ */
+
+import { useCallback, useEffect, useState } from 'react'
 import {
-  Trophy, MapPin, GitPullRequest, Sparkles, X, Download, Medal, Copy, Check
+  Trophy, Users, Mail, RefreshCw, Loader2, ShieldCheck, Send, Check, X, Lock,
 } from 'lucide-react'
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
-} from 'recharts'
+  Badge, Card, EmptyState, ErrorBanner, Field, PageHeader, Row, ScoreRing, Spinner, Stat, Table, Tabs,
+} from './hr/UI'
+import * as hack from '../lib/hackathonApi'
+import { RISK_TONE } from '../lib/trustApi'
 
-const LEADERBOARD = [
-  { rank: 1, team: 'NeuralForge', members: 'Arjun M., Sneha R.', score: 97.2, location: 'Bangalore', badge: '🥇 Gold Medalist' },
-  { rank: 2, team: 'DataAxle AI', members: 'Rohan S., Priya P.', score: 94.8, location: 'Delhi', badge: '🥈 Silver Medalist' },
-  { rank: 3, team: 'PyTorch Pioneers', members: 'Vikram S., Ananya D.', score: 92.1, location: 'Pune', badge: '🥉 Bronze Medalist' },
-  { rank: 4, team: 'CloudMind', members: 'Karan J., Meera K.', score: 89.5, location: 'Hyderabad', badge: '4th Place' },
-  { rank: 5, team: 'AgentSwarm', members: 'Dev P., Riya S.', score: 87.3, location: 'Delhi', badge: '5th Place' },
+const TABS = [
+  { id: 'leaderboard', label: 'Leaderboard' },
+  { id: 'performers', label: 'Top Performers' },
+  { id: 'offers', label: 'Offer Drafts' },
+  { id: 'setup', label: 'Event Setup' },
 ]
 
-const PR_DATA = [
-  { member: 'Rohan S.', commits: 142, prs: 47, reviews: 38 },
-  { member: 'Priya P.', commits: 98, prs: 31, reviews: 25 },
-  { member: 'Arjun M.', commits: 156, prs: 52, reviews: 41 },
-  { member: 'Sneha R.', commits: 87, prs: 28, reviews: 19 },
-]
+const fmt = (n) => (n === null || n === undefined ? '—' : n)
 
-const HEATMAP_DATA = [
-  { city: 'Delhi', react: 85, python: 78, pytorch: 72, total: 235 },
-  { city: 'Pune', react: 72, python: 81, pytorch: 65, total: 218 },
-  { city: 'Bangalore', react: 90, python: 88, pytorch: 85, total: 263 },
-  { city: 'Hyderabad', react: 68, python: 75, pytorch: 70, total: 213 },
-]
+export default function HackathonPipeline() {
+  const [tab, setTab] = useState('leaderboard')
+  const [events, setEvents] = useState([])
+  const [eventRef, setEventRef] = useState('')
+  const [caps, setCaps] = useState(null)
+  const [error, setError] = useState(null)
+  const [loading, setLoading] = useState(true)
 
-export default function HackathonPipeline({ darkMode }) {
-  const [showOfferModal, setShowOfferModal] = useState(false)
-  const [generating, setGenerating] = useState(false)
-  const [selectedCandidate, setSelectedCandidate] = useState('Rohan Sharma')
-  const [talentScoreSlider, setTalentScoreSlider] = useState(94)
-  const [copied, setCopied] = useState(false)
+  const loadEvents = useCallback(async () => {
+    try {
+      const list = await hack.listEvents()
+      setEvents(list)
+      setEventRef(prev => prev || (list[0]?.slug ?? ''))
+    } catch (err) {
+      setError(err)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
-  const G = darkMode
+  useEffect(() => {
+    hack.getCapabilities().then(setCaps).catch(() => {})
+    loadEvents()
+  }, [loadEvents])
 
-  // Salary Predictor Formula: base 15 LPA + (score * 0.35) LPA
-  const predictedSalaryLpa = (15 + (talentScoreSlider * 0.35)).toFixed(1)
-  const predictedUsd = Math.round(predictedSalaryLpa * 1200)
+  return (
+    <div className="hr-scope view-enter">
+      <PageHeader
+        badge="Module 11"
+        title="Hackathon-to-Hiring Pipeline"
+        subtitle="Turns competition results into recruiter shortlists. ProjectScore aggregates pitch quality, technical execution and verified skills, renormalising weights over whatever data exists."
+        actions={
+          events.length > 0 && (
+            <select className="hr-select w-auto" value={eventRef} onChange={e => setEventRef(e.target.value)}>
+              {events.map(ev => <option key={ev.id} value={ev.slug}>{ev.name}</option>)}
+            </select>
+          )
+        }
+      />
 
-  const handleGenerateOffer = (name) => {
-    setSelectedCandidate(name)
-    setGenerating(true)
-    setShowOfferModal(true)
-    setTimeout(() => setGenerating(false), 1200)
+      <ErrorBanner error={error} onDismiss={() => setError(null)} />
+
+      {caps && (
+        <div className="hr-card mt-4 p-3.5">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <span className="hr-eyebrow">ProjectScore inputs</span>
+            {Object.entries(caps.components).map(([key, comp]) => (
+              <span key={key} className="flex items-center gap-1.5 text-[12px]">
+                <Badge tone={comp.available ? 'green' : 'grey'}>
+                  {comp.available ? 'live' : 'pending'}
+                </Badge>
+                {hack.COMPONENT_LABELS[key] ?? key}
+              </span>
+            ))}
+          </div>
+          <p className="hr-sub mt-2">{caps.weight_redistribution}</p>
+        </div>
+      )}
+
+      <div className="mt-5">
+        <Tabs tabs={TABS} active={tab} onChange={setTab} />
+      </div>
+
+      <div className="mt-5 space-y-5">
+        {loading && <Spinner />}
+        {!loading && events.length === 0 && tab !== 'setup' && (
+          <Card>
+            <EmptyState
+              icon={Trophy}
+              title="No hackathon events yet"
+              hint="Create an event and add submissions to get started."
+              action={<button onClick={() => setTab('setup')} className="hr-btn hr-btn-primary hr-btn-sm">Go to Event Setup</button>}
+            />
+          </Card>
+        )}
+        {!loading && eventRef && tab === 'leaderboard' && (
+          <LeaderboardTab eventRef={eventRef} onError={setError} />
+        )}
+        {!loading && eventRef && tab === 'performers' && (
+          <PerformersTab eventRef={eventRef} onError={setError} />
+        )}
+        {tab === 'offers' && <OffersTab onError={setError} />}
+        {tab === 'setup' && <SetupTab eventRef={eventRef} onError={setError} onEventsChanged={loadEvents} />}
+      </div>
+    </div>
+  )
+}
+
+/* ───────────────────────────────────────── Leaderboard ── */
+
+function LeaderboardTab({ eventRef, onError }) {
+  const [board, setBoard] = useState(null)
+  const [recruiterView, setRecruiterView] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [expanded, setExpanded] = useState(null)
+
+  const load = useCallback(async () => {
+    try {
+      setBoard(await hack.getLeaderboard(eventRef, { recruiterView }))
+    } catch (err) {
+      onError(err)
+    }
+  }, [eventRef, recruiterView, onError])
+
+  useEffect(() => { load() }, [load])
+
+  const rank = async () => {
+    setBusy(true)
+    try {
+      await hack.rankEvent(eventRef)
+      await load()
+    } catch (err) {
+      onError(err)
+    } finally {
+      setBusy(false)
+    }
   }
 
-  const handleCopyOffer = () => {
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+  if (!board) return <Spinner />
+
+  return (
+    <>
+      <Card
+        title="Team rankings"
+        subtitle={board.ranked ? board.note : 'Rank the event to compute ProjectScore and innovation.'}
+        actions={
+          <>
+            <label className="flex cursor-pointer items-center gap-2 text-[12px] text-[var(--hr-ink-soft)]">
+              <input type="checkbox" checked={recruiterView} onChange={e => setRecruiterView(e.target.checked)} />
+              Recruiter view
+            </label>
+            <button onClick={rank} disabled={busy} className="hr-btn hr-btn-primary hr-btn-sm">
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+              {busy ? 'Ranking…' : 'Recompute ranking'}
+            </button>
+          </>
+        }
+        padded={!board.ranked}
+      >
+        {!board.ranked ? (
+          <EmptyState icon={Trophy} title="Not ranked yet" hint={board.message} />
+        ) : (
+          <Table columns={['#', 'Team', 'Project', 'ProjectScore', 'Innovation', 'Coverage', 'Members', '']}>
+            {board.entries.map(entry => (
+              <tr key={entry.submission_id}>
+                <td className="font-semibold">{entry.rank}</td>
+                <td className="font-medium">{entry.team_name}</td>
+                <td className="text-[12px] text-[var(--hr-ink-soft)]">{entry.project_title || '—'}</td>
+                <td>
+                  {entry.project_score === null
+                    ? <Badge tone="grey">no data</Badge>
+                    : <span className="font-semibold">{entry.project_score}</span>}
+                </td>
+                <td>{fmt(entry.innovation_score)}</td>
+                <td className="hr-mono text-[12px]">{fmt(entry.score_coverage_pct)}%</td>
+                <td className="text-[12px]">
+                  {entry.members.length}
+                  {entry.members_withheld > 0 && (
+                    <span className="ml-1.5 inline-flex items-center gap-1 text-[var(--hr-ink-faint)]">
+                      <Lock className="h-3 w-3" />{entry.members_withheld} withheld
+                    </span>
+                  )}
+                </td>
+                <td>
+                  <button
+                    onClick={() => setExpanded(expanded === entry.submission_id ? null : entry.submission_id)}
+                    className="hr-btn hr-btn-ghost hr-btn-sm"
+                  >
+                    {expanded === entry.submission_id ? 'Hide' : 'Details'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+
+      {board.ranked && expanded && (
+        <EntryDetail entry={board.entries.find(e => e.submission_id === expanded)} onError={onError} />
+      )}
+    </>
+  )
+}
+
+function EntryDetail({ entry, onError }) {
+  const [busy, setBusy] = useState(false)
+  const [refreshed, setRefreshed] = useState(null)
+
+  if (!entry) return null
+
+  const refresh = async () => {
+    setBusy(true)
+    try {
+      setRefreshed(await hack.refreshAuthenticity(entry.submission_key))
+    } catch (err) {
+      onError(err)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
-    <div className="view-enter space-y-6">
+    <Card
+      title={`${entry.team_name} — score breakdown`}
+      subtitle={`Submission key ${entry.submission_key}`}
+      actions={
+        <button onClick={refresh} disabled={busy} className="hr-btn hr-btn-ghost hr-btn-sm">
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+          Refresh authenticity
+        </button>
+      }
+    >
+      <div className="flex flex-col gap-6 lg:flex-row">
+        <ScoreRing value={entry.project_score} label="Project" />
 
-      {/* Header */}
-      <div className={`p-6 rounded-2xl border transition-all ${
-        G ? 'bg-[#0f172a] text-white border-white/10 shadow-xl' : 'bg-white text-slate-900 border-slate-200 shadow-md'
-      }`}>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 px-3 py-1 text-xs font-bold text-amber-400">
-              <Trophy className="h-3.5 w-3.5" /> Logic Loop Hackathon Organized by Data Axle
-            </span>
-            <h1 className="text-2xl font-black mt-2">Hackathon-to-Hiring Pipeline</h1>
-            <p className={`text-xs mt-1 ${G ? 'text-slate-300' : 'text-slate-700 font-medium'}`}>
-              Ranked team leaderboards, PR contribution analytics, regional campus heatmaps, and 1-click offer letters.
-            </p>
-          </div>
-
-          <button
-            onClick={() => handleGenerateOffer('Rohan Sharma')}
-            className="btn-indigo px-6 py-3 text-xs font-extrabold flex items-center gap-2 shrink-0 shadow-lg"
-          >
-            <Sparkles className="h-4 w-4" /> Generate 1-Click Offer Letter
-          </button>
-        </div>
-      </div>
-
-      {/* ── LOGIC LOOP HACKATHON LEADERBOARD (Checklist Req) ── */}
-      <div className={`p-6 rounded-2xl border ${
-        G ? 'bg-[#0f172a] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-md'
-      }`}>
-        <h3 className="text-base font-black mb-4 flex items-center gap-2">
-          <Trophy className="h-5 w-5 text-amber-400" />
-          Logic Loop Hackathon Leaderboard
-        </h3>
-
-        <div className="space-y-3">
-          {LEADERBOARD.map(entry => (
-            <div
-              key={entry.rank}
-              className={`flex items-center justify-between p-4 rounded-xl border transition-all ${
-                entry.rank <= 3
-                  ? 'border-amber-500/30 bg-amber-500/10'
-                  : G ? 'border-white/10 bg-white/5' : 'border-slate-200 bg-slate-50'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <span className="text-xl font-extrabold">{entry.badge.split(' ')[0]}</span>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-sm">{entry.team}</span>
-                    <span className="text-xs text-indigo-400 font-bold">({entry.badge})</span>
+        <div className="flex-1 space-y-3">
+          <div className="hr-eyebrow">Components</div>
+          {Object.entries(entry.components ?? {}).map(([key, comp]) => (
+            <div key={key} className="flex items-center gap-3">
+              <span className="w-[150px] shrink-0 text-[12px] font-medium">
+                {hack.COMPONENT_LABELS[key] ?? key}
+              </span>
+              {comp.available ? (
+                <>
+                  <div className="hr-meter w-[140px]">
+                    <span style={{ width: `${comp.value}%`, background: 'var(--hr-green)' }} />
                   </div>
-                  <div className="text-xs text-slate-400 font-medium">{entry.members} · {entry.location}</div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4">
-                <div className="text-right">
-                  <div className="text-lg font-black text-emerald-400">{entry.score}</div>
-                  <div className="text-[10px] text-slate-400 uppercase font-bold">Hack Score</div>
-                </div>
-
-                <button
-                  onClick={() => handleGenerateOffer(entry.members.split(',')[0].trim())}
-                  className="btn-indigo px-4 py-2 text-xs font-bold shrink-0"
-                >
-                  Generate Offer ↗
-                </button>
-              </div>
+                  <span className="hr-mono w-10 text-[12px]">{comp.value}</span>
+                  <span className="hr-mono text-[11px] text-[var(--hr-ink-faint)]">
+                    w={entry.effective_weights?.[key] ?? '—'}
+                  </span>
+                </>
+              ) : (
+                <Badge tone="grey">unavailable — weight redistributed</Badge>
+              )}
             </div>
+          ))}
+          <p className="hr-sub">
+            {Object.values(entry.components ?? {}).find(c => !c.available)?.detail}
+          </p>
+        </div>
+
+        <div className="w-full space-y-1 lg:w-[280px]">
+          <div className="hr-eyebrow mb-1">Innovation vs event</div>
+          <Row label="Innovation score">{fmt(entry.innovation_score)}</Row>
+          <Row label="Peers compared">{entry.similarity?.peer_count ?? 0}</Row>
+          {(entry.similarity?.nearest ?? []).slice(0, 2).map(n => (
+            <Row key={n.submission_id} label={`vs ${n.team_name}`}>
+              <span className={n.similarity_pct >= 55 ? 'text-[var(--hr-red)]' : ''}>
+                {n.similarity_pct}%
+              </span>
+            </Row>
           ))}
         </div>
       </div>
 
-      {/* ── AI SALARY PREDICTOR (Checklist Req) ── */}
-      <div className={`p-6 rounded-2xl border ${
-        G ? 'bg-[#0f172a] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-md'
-      }`}>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h3 className="text-base font-black">AI Salary Predictor Engine</h3>
-            <p className="text-xs text-slate-400">Drag slider to see predicted salary based on AI Talent Score™</p>
-          </div>
+      <div className="mt-5 border-t border-[var(--hr-line)] pt-4">
+        <div className="hr-eyebrow mb-2">Members — authenticity shown beside fit</div>
+        {entry.members.length === 0 ? (
+          <p className="hr-sub">No members visible. In recruiter view only candidates who opted in appear.</p>
+        ) : (
+          <Table columns={['Candidate', 'Name', 'Role', 'Consent', 'Authenticity', 'Coverage']}>
+            {entry.members.map(m => (
+              <tr key={m.candidate_id}>
+                <td className="hr-mono text-[12px]">{m.candidate_id}</td>
+                <td className="font-medium">{m.display_name || '—'}</td>
+                <td className="text-[12px]">{m.claimed_role || '—'}</td>
+                <td>
+                  <Badge tone={m.consent_to_share ? 'green' : 'grey'}>
+                    {m.consent_to_share ? 'opted in' : 'not shared'}
+                  </Badge>
+                </td>
+                <td>
+                  {m.authenticity
+                    ? <Badge tone={RISK_TONE[m.authenticity.severity] ?? 'grey'}>
+                        {m.authenticity.score} · {m.authenticity.severity}
+                      </Badge>
+                    : <span className="text-[12px] text-[var(--hr-ink-faint)]">not scored</span>}
+                </td>
+                <td className="hr-mono text-[12px]">
+                  {m.authenticity?.coverage_pct !== undefined ? `${m.authenticity.coverage_pct}%` : '—'}
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+        {refreshed && (
+          <p className="hr-sub mt-2">
+            Recomputed {refreshed.members.length} member score(s):{' '}
+            {refreshed.members.map(m => `${m.candidate_id} → ${m.score}`).join(', ')}
+          </p>
+        )}
+      </div>
+    </Card>
+  )
+}
 
-          <div className="text-right">
-            <div className="text-2xl font-black text-emerald-400">₹{predictedSalaryLpa} LPA <span className="text-xs text-indigo-300">(${predictedUsd.toLocaleString()}/yr)</span></div>
-            <div className="text-[10px] text-slate-400 font-bold uppercase">Predicted DataAxle Offer Package</div>
-          </div>
-        </div>
+/* ────────────────────────────────────────── Performers ── */
 
-        <div className="mt-4 space-y-2">
-          <div className="flex justify-between text-xs font-bold">
-            <span>Talent Score: {talentScoreSlider}/100</span>
-            <span className="text-indigo-400">94/100 Benchmark</span>
-          </div>
-          <input
-            type="range"
-            min="60"
-            max="100"
-            value={talentScoreSlider}
-            onChange={e => setTalentScoreSlider(Number(e.target.value))}
-            className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+function PerformersTab({ eventRef, onError }) {
+  const [data, setData] = useState(null)
+  const [target, setTarget] = useState(null)
+
+  useEffect(() => {
+    hack.getTopPerformers(eventRef, { limit: 20 }).then(setData).catch(onError)
+  }, [eventRef, onError])
+
+  if (!data) return <Spinner />
+
+  return (
+    <>
+      <Card
+        title="Top performers"
+        subtitle={data.consent_note}
+        padded={data.performers.length === 0}
+      >
+        {data.performers.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title="No consenting candidates"
+            hint="Candidates must opt in to recruiter visibility before they appear here. Rank the event first if you haven't."
           />
-        </div>
+        ) : (
+          <Table columns={['#', 'Candidate', 'Team', 'Project', 'ProjectScore', 'Innovation', 'Authenticity', '']}>
+            {data.performers.map(p => (
+              <tr key={`${p.submission_id}-${p.candidate_id}`}>
+                <td className="font-semibold">{p.rank}</td>
+                <td>
+                  <div className="font-medium">{p.display_name || p.candidate_id}</div>
+                  <div className="hr-mono text-[11px] text-[var(--hr-ink-faint)]">{p.candidate_id}</div>
+                </td>
+                <td className="text-[12px]">{p.team_name}</td>
+                <td className="text-[12px] text-[var(--hr-ink-soft)]">{p.project_title || '—'}</td>
+                <td className="font-semibold">{fmt(p.project_score)}</td>
+                <td>{fmt(p.innovation_score)}</td>
+                <td>
+                  {p.authenticity
+                    ? <Badge tone={RISK_TONE[p.authenticity.severity] ?? 'grey'}>
+                        {p.authenticity.score} · {p.authenticity.severity}
+                      </Badge>
+                    : <span className="text-[12px] text-[var(--hr-ink-faint)]">not scored</span>}
+                </td>
+                <td>
+                  <button onClick={() => setTarget(p)} className="hr-btn hr-btn-primary hr-btn-sm">
+                    <Mail className="h-3.5 w-3.5" /> Draft offer
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+
+      {target && <OfferComposer performer={target} onClose={() => setTarget(null)} onError={onError} />}
+    </>
+  )
+}
+
+function OfferComposer({ performer, onClose, onError }) {
+  const [form, setForm] = useState({ roleTitle: '', company: 'Data Axle', recruiterNotes: '' })
+  const [busy, setBusy] = useState(false)
+  const [draft, setDraft] = useState(null)
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      setDraft(await hack.draftOffer(performer.submission_key, {
+        candidateId: performer.candidate_id,
+        roleTitle: form.roleTitle,
+        company: form.company,
+        recruiterNotes: form.recruiterNotes,
+      }))
+    } catch (err) {
+      onError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+
+  return (
+    <Card
+      title={`1-click offer — ${performer.display_name || performer.candidate_id}`}
+      subtitle="Grounded only in verified project facts. Never states salary, equity or start date, and never auto-sends."
+      actions={<button onClick={onClose} className="hr-btn hr-btn-ghost hr-btn-sm"><X className="h-3.5 w-3.5" /> Close</button>}
+    >
+      {!draft ? (
+        <form onSubmit={submit} className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Role title *">
+              <input className="hr-input" value={form.roleTitle} onChange={set('roleTitle')} required placeholder="ML Engineer, Health AI" />
+            </Field>
+            <Field label="Company *">
+              <input className="hr-input" value={form.company} onChange={set('company')} required />
+            </Field>
+          </div>
+          <Field label="Recruiter notes (optional)" hint="Folded into the draft, e.g. remote policy">
+            <textarea className="hr-textarea" rows={2} value={form.recruiterNotes} onChange={set('recruiterNotes')} />
+          </Field>
+          <button type="submit" disabled={busy || !form.roleTitle.trim()} className="hr-btn hr-btn-primary">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+            {busy ? 'Drafting…' : 'Generate draft'}
+          </button>
+        </form>
+      ) : (
+        <OfferCard offer={draft} onError={onError} onUpdated={setDraft} />
+      )}
+    </Card>
+  )
+}
+
+/* ────────────────────────────────────────────── Offers ── */
+
+function OffersTab({ onError }) {
+  const [offers, setOffers] = useState(null)
+
+  const load = useCallback(async () => {
+    try {
+      setOffers(await hack.listOffers({ limit: 50 }))
+    } catch (err) {
+      onError(err)
+    }
+  }, [onError])
+
+  useEffect(() => { load() }, [load])
+
+  if (!offers) return <Spinner />
+
+  if (offers.length === 0) {
+    return (
+      <Card>
+        <EmptyState icon={Mail} title="No offer drafts yet"
+          hint="Generate one from the Top Performers tab. Only consenting candidates are eligible." />
+      </Card>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      {offers.map(offer => (
+        <Card
+          key={offer.id}
+          title={`${offer.role_title} — ${offer.candidate_id}`}
+          subtitle={`${offer.company} · drafted ${new Date(offer.created_at).toLocaleString()} · model ${offer.model_used}`}
+          actions={<Badge tone={hack.OFFER_STATUS_TONE[offer.status] ?? 'grey'}>{offer.status}</Badge>}
+        >
+          <OfferCard offer={offer} onError={onError} onUpdated={load} />
+        </Card>
+      ))}
+    </div>
+  )
+}
+
+function OfferCard({ offer, onError, onUpdated }) {
+  const [busy, setBusy] = useState(false)
+
+  const setStatus = async (status) => {
+    setBusy(true)
+    try {
+      // Callers either replace the single draft (composer) or reload the list.
+      onUpdated(await hack.updateOfferStatus(offer.id, status))
+    } catch (err) {
+      onError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Badge tone={hack.OFFER_STATUS_TONE[offer.status] ?? 'grey'}>{offer.status}</Badge>
+        {offer.grounding?.rank && <Badge tone="blue">ranked #{offer.grounding.rank}</Badge>}
+        {offer.grounding?.project_score && <Badge tone="grey">ProjectScore {offer.grounding.project_score}</Badge>}
       </div>
 
-      {/* ── PR ANALYTICS & CAMPUS HEATMAP (Checklist Req) ── */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className={`p-6 rounded-2xl border ${
-          G ? 'bg-[#0f172a] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-md'
-        }`}>
-          <h3 className="text-base font-black mb-4 flex items-center gap-2">
-            <GitPullRequest className="h-5 w-5 text-indigo-400" />
-            Team PR Contribution Breakdown
-          </h3>
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={PR_DATA}>
-              <XAxis dataKey="member" tick={{ fill: '#94a3b8', fontSize: 11 }} />
-              <YAxis tick={{ fill: '#64748b', fontSize: 11 }} />
-              <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8 }} />
-              <Bar dataKey="commits" fill="#6366f1" radius={[4, 4, 0, 0]} name="Commits" />
-              <Bar dataKey="prs" fill="#a855f7" radius={[4, 4, 0, 0]} name="PRs" />
-              <Bar dataKey="reviews" fill="#10b981" radius={[4, 4, 0, 0]} name="Reviews" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+      <div className="hr-card bg-[#fafbfc] p-4">
+        <p className="text-[13px] font-semibold text-[var(--hr-ink)]">{offer.subject}</p>
+        <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--hr-ink)]">{offer.body}</p>
+      </div>
 
-        <div className={`p-6 rounded-2xl border ${
-          G ? 'bg-[#0f172a] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-md'
-        }`}>
-          <h3 className="text-base font-black mb-4 flex items-center gap-2">
-            <MapPin className="h-5 w-5 text-purple-400" />
-            Regional Campus Talent Heatmap
-          </h3>
-
-          <div className="space-y-3">
-            {HEATMAP_DATA.map(c => (
-              <div key={c.city} className="p-3 rounded-xl border border-white/10 bg-white/5 space-y-1">
-                <div className="flex justify-between text-xs font-extrabold">
-                  <span>📍 {c.city}</span>
-                  <span className="text-emerald-400">{c.total} Devs Vetted</span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-slate-700/40 overflow-hidden flex">
-                  <div className="h-full bg-indigo-500" style={{ width: `${(c.react/300)*100}%` }} />
-                  <div className="h-full bg-purple-500" style={{ width: `${(c.python/300)*100}%` }} />
-                  <div className="h-full bg-emerald-500" style={{ width: `${(c.pytorch/300)*100}%` }} />
-                </div>
-              </div>
+      {(offer.grounding?.referenced_facts ?? []).length > 0 && (
+        <div className="mt-3">
+          <div className="hr-eyebrow mb-1.5">Facts cited ({offer.grounding.referenced_facts.length})</div>
+          <div className="flex flex-wrap gap-1.5">
+            {offer.grounding.referenced_facts.map((f, i) => (
+              <Badge key={i} tone="grey">{f}</Badge>
             ))}
           </div>
         </div>
-      </div>
-
-      {/* ── 1-CLICK OFFER LETTER MODAL (Checklist Req) ── */}
-      {showOfferModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4 overflow-y-auto" onClick={() => setShowOfferModal(false)}>
-          <div className={`w-full max-w-2xl rounded-2xl border p-8 space-y-6 my-8 ${
-            G ? 'bg-[#0f172a] border-white/20 text-white' : 'bg-white border-slate-300 text-slate-900'
-          }`} onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b pb-4 border-slate-300/30">
-              <div>
-                <span className="text-[10px] font-extrabold uppercase text-indigo-400">DataAxle TalentIQ · Official Offer Letter</span>
-                <h3 className="text-xl font-black">Offer of Employment — {selectedCandidate}</h3>
-              </div>
-              <button onClick={() => setShowOfferModal(false)}><X className="h-5 w-5" /></button>
-            </div>
-
-            {generating ? (
-              <div className="py-12 text-center text-indigo-400 font-bold text-xs animate-pulse">
-                <Sparkles className="mx-auto h-8 w-8 mb-2" /> Generating formatted conditional offer letter...
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="p-6 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs font-mono space-y-3 shadow-md">
-                  <div className="font-extrabold text-sm border-b pb-2">DATA AXLE TALENTIQ — OFFICIAL OFFER LETTER</div>
-                  <p>Date: July 25, 2026</p>
-                  <p>Dear <strong>{selectedCandidate}</strong>,</p>
-                  <p>
-                    Following your outstanding performance in the Logic Loop Hackathon (Rank #2, Score 94.8) and your AI Talent Score™ of 94/100, Data Axle is pleased to extend this official conditional offer of employment.
-                  </p>
-                  <div className="p-3 rounded bg-slate-100 font-bold space-y-1">
-                    <div>Position: Lead GenAI & Distributed Systems Engineer</div>
-                    <div>Compensation: ₹{predictedSalaryLpa} LPA (${predictedUsd.toLocaleString()} / year)</div>
-                    <div>Location: Delhi, India (Hybrid)</div>
-                    <div>Fraud Guard Verification: ✓ 98% Authentic (0 Flags)</div>
-                  </div>
-                  <p className="text-[11px] text-slate-500">This offer is contingent upon final identity verification and signing.</p>
-                </div>
-
-                <div className="flex gap-3 pt-2">
-                  <button
-                    onClick={handleCopyOffer}
-                    className="btn-indigo flex-1 py-3 text-xs font-extrabold flex items-center justify-center gap-2"
-                  >
-                    {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                    {copied ? 'Copied to Clipboard!' : 'Copy Formatted Offer Letter'}
-                  </button>
-                  <button
-                    onClick={() => setShowOfferModal(false)}
-                    className="btn-solid-white px-6 py-3 text-xs font-extrabold"
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
       )}
-    </div>
+
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--hr-line)] pt-3">
+        <button
+          onClick={() => setStatus('approved')}
+          disabled={busy || offer.status !== 'draft'}
+          className="hr-btn hr-btn-primary hr-btn-sm"
+        >
+          <Check className="h-3.5 w-3.5" /> Approve
+        </button>
+        <button
+          onClick={() => setStatus('sent')}
+          disabled={busy || offer.status !== 'approved'}
+          className="hr-btn hr-btn-ghost hr-btn-sm"
+          title="Approval is required first"
+        >
+          <Send className="h-3.5 w-3.5" /> Mark sent
+        </button>
+        <button
+          onClick={() => setStatus('discarded')}
+          disabled={busy || offer.status === 'discarded'}
+          className="hr-btn hr-btn-ghost hr-btn-sm"
+        >
+          <X className="h-3.5 w-3.5" /> Discard
+        </button>
+        <span className="self-center text-[11px] text-[var(--hr-ink-faint)]">
+          Sending is blocked until a human approves the draft.
+        </span>
+      </div>
+    </>
+  )
+}
+
+/* ─────────────────────────────────────────────── Setup ── */
+
+function SetupTab({ eventRef, onError, onEventsChanged }) {
+  const [event, setEvent] = useState({ slug: '', name: '', organizer: '' })
+  const [sub, setSub] = useState({
+    submissionKey: '', teamName: '', projectTitle: '', problemStatement: '',
+    solutionSummary: '', techStack: '', repoUrl: '',
+  })
+  const [member, setMember] = useState({ submissionRef: '', candidateId: '', displayName: '', claimedRole: '', consent: true })
+  const [submissions, setSubmissions] = useState([])
+  const [busy, setBusy] = useState('')
+
+  const loadSubs = useCallback(async () => {
+    if (!eventRef) return
+    try {
+      setSubmissions(await hack.listSubmissions(eventRef))
+    } catch { /* supplementary */ }
+  }, [eventRef])
+
+  useEffect(() => { loadSubs() }, [loadSubs])
+
+  const run = async (key, fn) => {
+    setBusy(key)
+    try {
+      await fn()
+    } catch (err) {
+      onError(err)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  return (
+    <>
+      <Card title="Create event">
+        <form
+          className="grid gap-3 sm:grid-cols-3"
+          onSubmit={e => {
+            e.preventDefault()
+            run('event', async () => {
+              await hack.createEvent(event)
+              setEvent({ slug: '', name: '', organizer: '' })
+              onEventsChanged()
+            })
+          }}
+        >
+          <Field label="Slug *" hint="lowercase-with-hyphens">
+            <input className="hr-input" value={event.slug} onChange={e => setEvent({ ...event, slug: e.target.value })} required placeholder="logic-loop-2026" />
+          </Field>
+          <Field label="Name *">
+            <input className="hr-input" value={event.name} onChange={e => setEvent({ ...event, name: e.target.value })} required placeholder="Logic Loop Hackathon 2026" />
+          </Field>
+          <Field label="Organizer">
+            <input className="hr-input" value={event.organizer} onChange={e => setEvent({ ...event, organizer: e.target.value })} placeholder="Data Axle" />
+          </Field>
+          <div className="sm:col-span-3">
+            <button type="submit" disabled={busy === 'event'} className="hr-btn hr-btn-primary">
+              {busy === 'event' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trophy className="h-4 w-4" />} Create event
+            </button>
+          </div>
+        </form>
+      </Card>
+
+      <Card
+        title="Add submission"
+        subtitle={eventRef ? `Adding to "${eventRef}". The submission key is what Modules 9 and 10 use to attach evidence.` : 'Create an event first.'}
+      >
+        <form
+          className="space-y-3"
+          onSubmit={e => {
+            e.preventDefault()
+            run('sub', async () => {
+              await hack.createSubmission(eventRef, sub)
+              setSub({ submissionKey: '', teamName: '', projectTitle: '', problemStatement: '', solutionSummary: '', techStack: '', repoUrl: '' })
+              loadSubs()
+            })
+          }}
+        >
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Submission key *" hint="Shared with Modules 9 & 10">
+              <input className="hr-input hr-mono" value={sub.submissionKey} onChange={e => setSub({ ...sub, submissionKey: e.target.value })} required placeholder="team-meditriage" />
+            </Field>
+            <Field label="Team name *">
+              <input className="hr-input" value={sub.teamName} onChange={e => setSub({ ...sub, teamName: e.target.value })} required placeholder="Midnight Ciphers" />
+            </Field>
+            <Field label="Project title">
+              <input className="hr-input" value={sub.projectTitle} onChange={e => setSub({ ...sub, projectTitle: e.target.value })} placeholder="MediTriage AI" />
+            </Field>
+            <Field label="Repo URL" hint="Enables Git-Forensics">
+              <input className="hr-input" value={sub.repoUrl} onChange={e => setSub({ ...sub, repoUrl: e.target.value })} placeholder="owner/repo" />
+            </Field>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Problem statement" hint="Used for innovation comparison">
+              <textarea className="hr-textarea" rows={2} value={sub.problemStatement} onChange={e => setSub({ ...sub, problemStatement: e.target.value })} />
+            </Field>
+            <Field label="Solution summary">
+              <textarea className="hr-textarea" rows={2} value={sub.solutionSummary} onChange={e => setSub({ ...sub, solutionSummary: e.target.value })} />
+            </Field>
+          </div>
+          <Field label="Tech stack" hint="Comma separated — feeds Module 12 skill demand">
+            <input className="hr-input" value={sub.techStack} onChange={e => setSub({ ...sub, techStack: e.target.value })} placeholder="Python, FastAPI, Postgres" />
+          </Field>
+          <button type="submit" disabled={busy === 'sub' || !eventRef} className="hr-btn hr-btn-primary">
+            {busy === 'sub' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trophy className="h-4 w-4" />} Add submission
+          </button>
+        </form>
+      </Card>
+
+      <Card title="Add team member" subtitle="Consent defaults to opt-in here, but candidates can revoke it at any time.">
+        <form
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+          onSubmit={e => {
+            e.preventDefault()
+            run('member', async () => {
+              await hack.addMember(member.submissionRef, member)
+              setMember({ ...member, candidateId: '', displayName: '', claimedRole: '' })
+            })
+          }}
+        >
+          <Field label="Submission *">
+            <select className="hr-select" value={member.submissionRef} onChange={e => setMember({ ...member, submissionRef: e.target.value })} required>
+              <option value="">Select…</option>
+              {submissions.map(s => <option key={s.id} value={s.submission_key}>{s.team_name} ({s.submission_key})</option>)}
+            </select>
+          </Field>
+          <Field label="Candidate ID *">
+            <input className="hr-input" value={member.candidateId} onChange={e => setMember({ ...member, candidateId: e.target.value })} required placeholder="cand-aayush" />
+          </Field>
+          <Field label="Display name">
+            <input className="hr-input" value={member.displayName} onChange={e => setMember({ ...member, displayName: e.target.value })} />
+          </Field>
+          <Field label="Claimed role">
+            <input className="hr-input" value={member.claimedRole} onChange={e => setMember({ ...member, claimedRole: e.target.value })} placeholder="ML engineer" />
+          </Field>
+          <div className="flex items-end gap-2">
+            <label className="flex items-center gap-2 pb-2 text-[12px]">
+              <input type="checkbox" checked={member.consent} onChange={e => setMember({ ...member, consent: e.target.checked })} />
+              Consent
+            </label>
+          </div>
+          <div className="sm:col-span-2 lg:col-span-5">
+            <button type="submit" disabled={busy === 'member' || !member.submissionRef} className="hr-btn hr-btn-primary">
+              {busy === 'member' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />} Add member
+            </button>
+          </div>
+        </form>
+      </Card>
+
+      {submissions.length > 0 && (
+        <Card title={`Submissions in "${eventRef}"`} padded={false}>
+          <Table columns={['Key', 'Team', 'Project', 'Tech stack', 'Repo', 'Members']}>
+            {submissions.map(s => (
+              <tr key={s.id}>
+                <td className="hr-mono text-[12px]">{s.submission_key}</td>
+                <td className="font-medium">{s.team_name}</td>
+                <td className="text-[12px]">{s.project_title || '—'}</td>
+                <td className="text-[12px] text-[var(--hr-ink-soft)]">{s.tech_stack || '—'}</td>
+                <td className="hr-mono text-[11px]">{s.repo_url || '—'}</td>
+                <td className="text-[12px]">
+                  {s.members.length}
+                  {s.members.some(m => m.consent_to_share) && (
+                    <Badge tone="green" className="ml-1.5">{s.members.filter(m => m.consent_to_share).length} opted in</Badge>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      )}
+    </>
   )
 }

@@ -1,4 +1,6 @@
-import { Compass, Home, User, FileText, Brain, Video, Shield, Trophy, Bot, BarChart3 } from 'lucide-react'
+import {
+  Compass, Home, User, FileText, Brain, Video, Shield, Trophy, Bot, BarChart3, FileBarChart,
+} from 'lucide-react'
 
 const APPLICANT_NAV = [
   { id: 'mercor',    label: 'Explore',      icon: Compass  },
@@ -8,12 +10,13 @@ const APPLICANT_NAV = [
 ]
 
 const RECRUITER_NAV = [
-  { id: 'recruiter', label: 'Candidates',   icon: Brain    },
-  { id: 'trugen',    label: 'AI Interview', icon: Video    },
-  { id: 'pitch',     label: 'Pitch Deck',   icon: BarChart3},
-  { id: 'fraud',     label: 'FraudGuard',   icon: Shield   },
-  { id: 'hackathon', label: 'Pipeline',     icon: Trophy   },
-  { id: 'swarm',     label: 'AI Swarm',     icon: Bot      },
+  { id: 'recruiter', label: 'Candidates',   icon: Brain      },
+  { id: 'trugen',    label: 'AI Interview', icon: Video      },
+  { id: 'pitch',     label: 'Pitch Deck',   icon: FileBarChart },
+  { id: 'fraud',     label: 'FraudGuard',   icon: Shield     },
+  { id: 'hackathon', label: 'Hackathon',    icon: Trophy     },
+  { id: 'analytics', label: 'Analytics',    icon: BarChart3  },
+  { id: 'swarm',     label: 'AI Swarm',     icon: Bot        },
 ]
 
 export default function LeftSidebarRail({ activeView, setActiveView, roleMode, setRoleMode, darkMode }) {

@@ -287,27 +287,36 @@ def skill_demand(db: Session, *, limit: int = 15) -> dict:
 
     Closes the loop with Module 4 (Career Guidance) once that module can consume it.
     """
-    stacks = db.execute(select(Submission.tech_stack, Submission.id)).all()
+    stacks = db.execute(select(Submission.tech_stack)).all()
     counter: Counter[str] = Counter()
-    for tech_stack, _ in stacks:
+    for (tech_stack,) in stacks:
         for token in _split_stack(tech_stack):
             counter[token] += 1
 
+    # Which skills appear in the work of people who actually got hired.
     hired = _candidates_at_stage(db, "hired")
-    hired_stacks: Counter[str] = Counter()
+    hired_counter: Counter[str] = Counter()
     if hired:
+        from app.models.hackathon import SubmissionMember
+
         rows = db.execute(
             select(Submission.tech_stack)
-            .join(Ranking, Ranking.submission_id == Submission.id, isouter=True)
+            .join(SubmissionMember, SubmissionMember.submission_id == Submission.id)
+            .where(SubmissionMember.candidate_id.in_(hired))
         ).all()
         for (tech_stack,) in rows:
             for token in _split_stack(tech_stack):
-                hired_stacks[token] += 1
+                hired_counter[token] += 1
 
     return {
         "submissions_analyzed": len(stacks),
         "skills": [
-            {"skill": skill, "submissions": count, "share_pct": _safe_pct(count, len(stacks))}
+            {
+                "skill": skill,
+                "submissions": count,
+                "share_pct": _safe_pct(count, len(stacks)),
+                "among_hires": hired_counter.get(skill, 0),
+            }
             for skill, count in counter.most_common(limit)
         ],
         "source": "Module 11 submission tech stacks",

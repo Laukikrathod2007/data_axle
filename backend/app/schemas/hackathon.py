@@ -5,7 +5,14 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
 
 SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{1,78}[a-z0-9]$")
 
@@ -150,11 +157,20 @@ class RankingResponse(BaseModel):
     event_id: str
     submission_id: str
     rank: int
-    project_score: float
+    # Null when no component data was available. The column stores 0.0 for sortability,
+    # so the true value is read back out of components_json.
+    project_score: float | None = None
     innovation_score: float | None = None
     components: dict = Field(validation_alias="components_json")
     similarity: dict = Field(validation_alias="similarity_json")
     computed_at: datetime
+
+    @model_validator(mode="after")
+    def _true_project_score(self):
+        """Report the real score, so an unscoreable submission reads null not 0.0."""
+        if isinstance(self.components, dict) and "project_score" in self.components:
+            object.__setattr__(self, "project_score", self.components["project_score"])
+        return self
 
     @field_serializer("computed_at")
     def _ser(self, value: datetime) -> str:

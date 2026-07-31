@@ -8,6 +8,7 @@ import TruGenInterview    from './components/TruGenInterview'
 import PitchAnalyzer      from './components/PitchAnalyzer'
 import FraudGuard         from './components/FraudGuard'
 import HackathonPipeline  from './components/HackathonPipeline'
+import HiringAnalytics    from './components/HiringAnalytics'
 import MultiAgentSwarm    from './components/MultiAgentSwarm'
 import MercorExploreView  from './components/MercorExploreView'
 import TuringJobCloud     from './components/TuringJobCloud'
@@ -22,7 +23,8 @@ const VIEWS = {
   trugen:    TruGenInterview,      // TruGen AI Video Interview
   pitch:     PitchAnalyzer,        // Pitch Deck Analyzer
   fraud:     FraudGuard,           // Fraud Guard
-  hackathon: HackathonPipeline,    // Hiring Pipeline
+  hackathon: HackathonPipeline,    // Hackathon-to-Hiring Pipeline (Module 11)
+  analytics: HiringAnalytics,      // Hiring Analytics (Module 12)
   swarm:     MultiAgentSwarm,      // Swarm Console
   mercor:    MercorExploreView,    // Explore Opportunities
   turing:    TuringJobCloud,       // Developer Cloud

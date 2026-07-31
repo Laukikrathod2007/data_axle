@@ -4,6 +4,7 @@ const VIEW_META = {
   mercor:    { title: 'Explore Opportunities',            sub: 'Vetted tech roles in India · INR packages' },
   home:      { title: 'Applicant Portal',                 sub: 'Your personalised career dashboard' },
   candidate: { title: 'Profile',                          sub: 'Manage your resume, details & preferences' },
+  resume:    { title: 'Resume & Portfolio Builder',       sub: 'AI-powered resume, dynamic portfolio, cover letters & JD optimization' },
   tracker:   { title: 'My Applications',                  sub: 'Track every application in real-time' },
   recruiter: { title: 'Recruiter Studio',                 sub: 'AI-powered candidate matching & pipeline' },
   trugen:    { title: 'AI Video Interview',               sub: 'TruGen · Live evaluation sandbox' },

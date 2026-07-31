@@ -103,10 +103,10 @@ export default function LandingPage({ onEnter }) {
           {/* Logo */}
           <div onClick={() => go('mercor')} className="flex items-center gap-2.5 cursor-pointer select-none">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white font-black text-xs shadow-sm">
-              TF
+              DT
             </div>
             <span className="text-[15px] font-black tracking-tight text-slate-900">
-              TalentForge <span className="text-indigo-600">AI</span>
+              DataAxle <span className="text-indigo-600">TalentIQ</span>
             </span>
           </div>
 
@@ -394,7 +394,7 @@ export default function LandingPage({ onEnter }) {
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white font-black text-xs">TF</div>
-            <span className="text-[13px] font-bold text-slate-900">TalentForge <span className="text-indigo-600">AI</span></span>
+            <span className="text-[13px] font-bold text-slate-900">DataAxle <span className="text-indigo-600">TalentIQ</span></span>
           </div>
           <p className="text-[12px] text-slate-500 font-medium">
             India's AI-first engineering hiring platform · End-to-end hiring in &lt; 24 hours

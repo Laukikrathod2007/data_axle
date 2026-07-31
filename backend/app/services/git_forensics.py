@@ -63,7 +63,7 @@ class ForensicsResult:
     findings: list[dict] = field(default_factory=list)
     signature: dict = field(default_factory=dict)
     history_span_hours: float = 0.0
-    organic_score: float = 100.0
+    organic_score: float | None = None
     contributors: int = 0
     truncated: bool = False
 
@@ -350,10 +350,14 @@ def _findings(result: ForensicsResult) -> list[dict]:
     return findings
 
 
-def _organic_score(result: ForensicsResult) -> float:
-    """0-100, higher = development pattern looks more organic. Deterministic."""
+def _organic_score(result: ForensicsResult) -> float | None:
+    """0-100, higher = development pattern looks more organic. Deterministic.
+
+    Returns None for an empty repository — no commits means no evidence, and 0 would
+    read as "maximally suspicious" instead of "nothing to judge".
+    """
     if not result.commits:
-        return 0.0
+        return None
 
     score = 100.0
     total = len(result.velocity)

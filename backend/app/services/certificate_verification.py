@@ -19,6 +19,7 @@ import logging
 import re
 import ssl
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from functools import lru_cache
 
 import httpx
@@ -132,6 +133,10 @@ def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def verify(
     db: Session,
     *,
@@ -171,28 +176,37 @@ def verify(
         status = "duplicate_hash"
         evidence["reused_by_candidate_id"] = reused_by
 
-    record = CertificateVerification(
-        candidate_id=candidate_id,
-        filename=filename,
-        content_type="application/pdf" if suffix == ".pdf" else f"image/{suffix.lstrip('.')}",
-        file_sha256=digest,
-        file_size_bytes=len(content),
-        issuer=spec.issuer,
-        credential_id=resolved_credential,
-        title=(title or _detect_title(extracted_text))[:255],
-        status=status,
-        verifier_url=verifier_url,
-        has_public_verifier=spec.url_template is not None,
-        requires_manual_review=status != "verified",
-        evidence_json={
-            **evidence,
-            "issuer_key": resolved_issuer,
-            "issuer_notes": spec.notes,
-            "credential_id_source": "provided" if credential_id else ("extracted" if resolved_credential else "none"),
-            "text_extracted": bool(extracted_text),
-        },
+    # One row per (candidate, file hash) — re-uploading the same certificate updates it
+    # in place. A fresh row each time would attach a second set of signals to a new
+    # reference_id and double-count the same certificate in the authenticity score.
+    record = db.scalar(
+        select(CertificateVerification).where(
+            CertificateVerification.candidate_id == candidate_id,
+            CertificateVerification.file_sha256 == digest,
+        )
     )
-    db.add(record)
+    if record is None:
+        record = CertificateVerification(candidate_id=candidate_id, file_sha256=digest)
+        db.add(record)
+
+    record.filename = filename
+    record.content_type = "application/pdf" if suffix == ".pdf" else f"image/{suffix.lstrip('.')}"
+    record.file_size_bytes = len(content)
+    record.issuer = spec.issuer
+    record.credential_id = resolved_credential
+    record.title = (title or _detect_title(extracted_text))[:255]
+    record.status = status
+    record.verifier_url = verifier_url
+    record.has_public_verifier = spec.url_template is not None
+    record.requires_manual_review = status != "verified"
+    record.evidence_json = {
+        **evidence,
+        "issuer_key": resolved_issuer,
+        "issuer_notes": spec.notes,
+        "credential_id_source": "provided" if credential_id else ("extracted" if resolved_credential else "none"),
+        "text_extracted": bool(extracted_text),
+    }
+    record.verified_at = _utcnow()
     db.flush()
     return record
 

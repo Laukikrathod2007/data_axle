@@ -44,7 +44,8 @@ class CommitForensicsLog(Base):
     # Commit-velocity outcome
     dump_commits: Mapped[int] = mapped_column(Integer, default=0)
     history_span_hours: Mapped[float] = mapped_column(Float, default=0.0)
-    organic_score: Mapped[float] = mapped_column(Float, default=0.0)  # 0-100, higher = more organic
+    # 0-100, higher = more organic. NULL for an empty repo (no evidence, not "suspicious").
+    organic_score: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     # Cryptographic signature outcome
     signed_commits: Mapped[int] = mapped_column(Integer, default=0)

@@ -8,10 +8,16 @@ so the authenticity score can aggregate them.
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models.trust import CertificateVerification, CommitForensicsLog
+from app.models.trust import CandidateIdentity, CertificateVerification, CommitForensicsLog
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 from app.services import (
     certificate_verification,
     duplicate_detection,
@@ -34,25 +40,34 @@ def run_git_forensics(
 ) -> CommitForensicsLog:
     result = git_forensics.analyze_repository(repo_reference, max_commits=max_commits)
 
-    log = CommitForensicsLog(
-        candidate_id=candidate_id,
-        submission_id=submission_id,
-        repo_full_name=result.repo_full_name,
-        default_branch=result.default_branch,
-        commits_analyzed=len(result.commits),
-        contributors=result.contributors,
-        total_additions=sum(c.additions for c in result.commits),
-        total_deletions=sum(c.deletions for c in result.commits),
-        dump_commits=sum(1 for row in result.velocity if row["severity"] == "critical"),
-        history_span_hours=result.history_span_hours,
-        organic_score=result.organic_score,
-        signed_commits=result.signature.get("signed", 0),
-        verified_signatures=result.signature.get("verified", 0),
-        findings_json=result.findings,
-        velocity_json=result.velocity,
-        signature_json=result.signature,
+    # One row per (candidate, repo) — updated in place on re-analysis. A new row each
+    # run would leave the old signals attached to a stale reference_id, so the
+    # authenticity score would count the same repo twice.
+    log = db.scalar(
+        select(CommitForensicsLog).where(
+            CommitForensicsLog.candidate_id == candidate_id,
+            CommitForensicsLog.repo_full_name == result.repo_full_name,
+        )
     )
-    db.add(log)
+    if log is None:
+        log = CommitForensicsLog(candidate_id=candidate_id, repo_full_name=result.repo_full_name)
+        db.add(log)
+
+    log.submission_id = submission_id or log.submission_id
+    log.default_branch = result.default_branch
+    log.commits_analyzed = len(result.commits)
+    log.contributors = result.contributors
+    log.total_additions = sum(c.additions for c in result.commits)
+    log.total_deletions = sum(c.deletions for c in result.commits)
+    log.dump_commits = sum(1 for row in result.velocity if row["severity"] == "critical")
+    log.history_span_hours = result.history_span_hours
+    log.organic_score = result.organic_score
+    log.signed_commits = result.signature.get("signed", 0)
+    log.verified_signatures = result.signature.get("verified", 0)
+    log.findings_json = result.findings
+    log.velocity_json = result.velocity
+    log.signature_json = result.signature
+    log.analyzed_at = _utcnow()
     db.flush()
 
     _publish(
@@ -133,10 +148,6 @@ def run_duplicate_scan(
         resume_text=resume_text,
     )
     matches = duplicate_detection.find_duplicates(db, identity)
-
-    from sqlalchemy import func, select
-
-    from app.models.trust import CandidateIdentity
 
     peer_count = (
         db.scalar(

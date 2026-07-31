@@ -64,7 +64,7 @@ class GitForensicsResponse(BaseModel):
     total_deletions: int
     dump_commits: int
     history_span_hours: float
-    organic_score: float
+    organic_score: float | None = None
     signed_commits: int
     verified_signatures: int
     findings: list = Field(validation_alias="findings_json")

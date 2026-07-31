@@ -166,12 +166,23 @@ def _coverage(db: Session, candidate_id: str, signals: list[FraudSignal]) -> dic
         .select_from(CertificateVerification)
         .where(CertificateVerification.candidate_id == candidate_id)
     ) or 0
-    verified_certificates = db.scalar(
+    # `verified` is unreachable from an HTTP probe by design (see
+    # certificate_verification), so reporting a "verified" count would always read 0
+    # and imply the checks are failing. Report the outcomes that can actually occur.
+    contradicted_certificates = db.scalar(
         select(func.count())
         .select_from(CertificateVerification)
         .where(
             CertificateVerification.candidate_id == candidate_id,
-            CertificateVerification.status == "verified",
+            CertificateVerification.status == "contradicted",
+        )
+    ) or 0
+    certificates_pending_review = db.scalar(
+        select(func.count())
+        .select_from(CertificateVerification)
+        .where(
+            CertificateVerification.candidate_id == candidate_id,
+            CertificateVerification.requires_manual_review.is_(True),
         )
     ) or 0
 
@@ -207,7 +218,8 @@ def _coverage(db: Session, candidate_id: str, signals: list[FraudSignal]) -> dic
         "repos_analyzed": forensics_runs,
         "decks_analyzed": decks_analyzed,
         "certificates_submitted": certificates,
-        "certificates_verified": verified_certificates,
+        "certificates_contradicted": contradicted_certificates,
+        "certificates_pending_manual_review": certificates_pending_review,
         "contributing_modules": contributing_modules,
         "caveat": (
             "Score reflects only the checks that were run. Low coverage means little evidence, "

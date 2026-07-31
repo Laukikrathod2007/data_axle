@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -213,11 +213,27 @@ def trust_overview(
     db: Session = Depends(get_db),
 ):
     """Fleet-wide trust summary. Module 12's fraud/trust panel reads this."""
+    # Latest score per candidate, resolved in SQL. Scanning the newest N rows instead
+    # would drop candidates entirely as soon as one candidate is recomputed often.
+    newest = (
+        select(
+            AuthenticityScore.candidate_id.label("candidate_id"),
+            func.max(AuthenticityScore.computed_at).label("computed_at"),
+        )
+        .group_by(AuthenticityScore.candidate_id)
+        .subquery()
+    )
     scores = db.scalars(
-        select(AuthenticityScore).order_by(AuthenticityScore.computed_at.desc()).limit(200)
+        select(AuthenticityScore).join(
+            newest,
+            and_(
+                AuthenticityScore.candidate_id == newest.c.candidate_id,
+                AuthenticityScore.computed_at == newest.c.computed_at,
+            ),
+        )
     ).all()
 
-    # Latest score per candidate only.
+    # Ties on computed_at can yield two rows for one candidate; keep one.
     latest_by_candidate: dict[str, AuthenticityScore] = {}
     for score in scores:
         latest_by_candidate.setdefault(score.candidate_id, score)
@@ -226,19 +242,19 @@ def trust_overview(
     for score in latest_by_candidate.values():
         by_severity[score.severity] = by_severity.get(score.severity, 0) + 1
 
-    signal_rows = db.execute(
-        select(FraudSignal.signal_type, FraudSignal.severity).limit(2000)
+    # Counted in SQL rather than by pulling rows, so the totals stay accurate at any size.
+    type_rows = db.execute(
+        select(FraudSignal.signal_type, func.count()).group_by(FraudSignal.signal_type)
     ).all()
-    by_type: dict[str, int] = {}
-    for signal_type, _severity in signal_rows:
-        by_type[signal_type] = by_type.get(signal_type, 0) + 1
+    by_type = {signal_type: count for signal_type, count in type_rows}
+    total_signals = sum(by_type.values())
 
     ranked = sorted(latest_by_candidate.values(), key=lambda s: s.score)[:limit]
 
     return {
         "candidates_scored": len(latest_by_candidate),
         "by_severity": by_severity,
-        "total_signals": len(signal_rows),
+        "total_signals": total_signals,
         "signals_by_type": dict(sorted(by_type.items(), key=lambda kv: -kv[1])),
         "needs_review": [
             {

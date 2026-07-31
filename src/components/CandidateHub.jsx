@@ -91,6 +91,26 @@ export default function CandidateHub({ darkMode, onEnter, activeTab = 'profile' 
             </button>
           </div>
 
+          <div className={`p-6 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all bg-gradient-to-r from-indigo-500/10 via-purple-500/5 to-transparent ${
+            G ? 'border-indigo-500/25 text-white' : 'border-indigo-100 text-slate-900 shadow-md'
+          }`}>
+            <div className="flex items-center gap-4">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-400 shrink-0">
+                <Sparkles className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="font-black text-sm">AI Career Guidance System</h3>
+                <p className="text-xs text-slate-500">Benchmark your verified skills, discover certifications, analyze salary projections, and view your step-by-step career path.</p>
+              </div>
+            </div>
+            <button
+              onClick={() => onEnter && onEnter('career')}
+              className="btn-indigo px-5 py-3 text-xs font-extrabold shrink-0"
+            >
+              Open Career Guidance AI →
+            </button>
+          </div>
+
           <div className={`p-6 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all ${
             G ? 'bg-[#0f172a] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-md'
           }`}>

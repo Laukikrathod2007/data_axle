@@ -11,7 +11,8 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from 'recharts'
 import {
-  Badge, Card, EmptyState, ErrorBanner, Field, PageHeader, Row, Spinner, Stat, Table, Tabs,
+  Badge, Card, Delta, EmptyState, ErrorBanner, Field, Note, PageHeader, Row,
+  SectionLabel, Spinner, Stat, Table, Tabs, Toolbar,
 } from './hr/UI'
 import * as analytics from '../lib/analyticsApi'
 import { RISK_TONE } from '../lib/trustApi'
@@ -25,7 +26,14 @@ const TABS = [
 
 const fmt = (n) => (n === null || n === undefined ? '—' : n)
 
-export default function HiringAnalytics() {
+/** Recharts needs literal colours, so mirror the CSS tokens per theme. */
+function chartTheme(dark) {
+  return dark
+    ? { grid: '#232a31', axis: '#626f7b', label: '#93a1ae', accent: '#3ddc84', blue: '#4c9aff', tooltipBg: '#161b20', tooltipLine: '#2e3740', ink: '#e8edf2' }
+    : { grid: '#e3e7ea', axis: '#8a97a3', label: '#556575', accent: '#17a558', blue: '#1667cc', tooltipBg: '#ffffff', tooltipLine: '#d3d9de', ink: '#16202b' }
+}
+
+export default function HiringAnalytics({ darkMode = true }) {
   const [tab, setTab] = useState('overview')
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
@@ -45,9 +53,9 @@ export default function HiringAnalytics() {
   useEffect(() => { load() }, [load])
 
   return (
-    <div className="hr-scope view-enter">
+    <div className={`hr-scope ${darkMode ? 'hr-dark' : ''} view-enter`}>
       <PageHeader
-        badge="Module 12"
+        badge="Module 12 · Reporting"
         title="Hiring Analytics"
         subtitle="Process health — how hiring is actually going, as distinct from who fits a given job. Every number is a live aggregate over what the other modules already store."
         actions={
@@ -67,7 +75,9 @@ export default function HiringAnalytics() {
         {!data && busy && <Spinner label="Aggregating…" />}
         {data && tab === 'overview' && <OverviewTab data={data} onError={setError} />}
         {data && tab === 'funnel' && <FunnelTab funnel={data.funnel} />}
-        {data && tab === 'quality' && <QualityTab quality={data.quality} skills={data.skill_demand} />}
+        {data && tab === 'quality' && (
+          <QualityTab quality={data.quality} skills={data.skill_demand} darkMode={darkMode} />
+        )}
         {tab === 'pipeline' && <PipelineTab onError={setError} onChanged={load} />}
       </div>
     </div>
@@ -125,12 +135,12 @@ function OverviewTab({ data, onError }) {
       >
         {snapshot ? (
           <>
-            <p className="text-[13px] leading-relaxed text-[var(--hr-ink)]">{snapshot.narrative}</p>
+            <p className="text-[13px] leading-relaxed text-[var(--ink)]">{snapshot.narrative}</p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Badge tone={snapshot.narrative_source === 'gemini' ? 'blue' : 'grey'}>
                 {snapshot.narrative_source}
               </Badge>
-              <span className="text-[11px] text-[var(--hr-ink-faint)]">
+              <span className="text-[11px] text-[var(--ink-3)]">
                 generated {new Date(snapshot.generated_at).toLocaleString()}
               </span>
             </div>
@@ -150,7 +160,7 @@ function OverviewTab({ data, onError }) {
                 <tr key={ch.source}>
                   <td className="font-medium capitalize">{ch.source}</td>
                   <td>{ch.candidates}</td>
-                  <td className="font-semibold text-[var(--hr-green-dark)]">{ch.hired}</td>
+                  <td className="font-semibold text-[var(--accent)]">{ch.hired}</td>
                   <td>{ch.in_progress}</td>
                   <td className="hr-mono">{fmt(ch.hire_rate_pct)}%</td>
                 </tr>
@@ -178,7 +188,7 @@ function OverviewTab({ data, onError }) {
                   <div key={type} className="flex items-center gap-3">
                     <span className="w-[190px] shrink-0 text-[12px]">{type.replace(/_/g, ' ')}</span>
                     <div className="hr-meter flex-1">
-                      <span style={{ width: `${(count / max) * 100}%`, background: 'var(--hr-amber)' }} />
+                      <span style={{ width: `${(count / max) * 100}%`, background: 'var(--amber)' }} />
                     </div>
                     <span className="hr-mono w-6 text-right text-[12px]">{count}</span>
                   </div>
@@ -188,7 +198,7 @@ function OverviewTab({ data, onError }) {
           )}
 
           {trust.needs_review?.length > 0 && (
-            <div className="mt-4 border-t border-[var(--hr-line)] pt-3">
+            <div className="mt-4 border-t border-[var(--line)] pt-3">
               <div className="hr-eyebrow mb-2">Needs review</div>
               {trust.needs_review.map(r => (
                 <Row key={r.candidate_id} label={r.candidate_id}>
@@ -219,26 +229,57 @@ function FunnelTab({ funnel }) {
           <EmptyState icon={TrendingUp} title="Nobody in the pipeline yet"
             hint="Add candidates from the Pipeline Board tab." />
         ) : (
-          <div className="space-y-3">
-            {funnel.stages.map(stage => (
-              <div key={stage.stage} className="flex items-center gap-4">
-                <span className="w-[160px] shrink-0 text-[13px] font-medium">
-                  {analytics.STAGE_LABELS[stage.stage]}
-                </span>
-                <div className="flex flex-1 items-center gap-3">
-                  <div className="hr-funnel-bar" style={{ width: `${(stage.reached / max) * 100}%` }} />
-                  <span className="hr-mono text-[13px] font-semibold">{stage.reached}</span>
-                </div>
-                <span className="w-[110px] shrink-0 text-right text-[12px] text-[var(--hr-ink-soft)]">
-                  {stage.conversion_from_previous_pct !== null
-                    ? <><ChevronRight className="inline h-3 w-3" />{stage.conversion_from_previous_pct}%</>
-                    : ''}
-                </span>
-                <span className="w-[80px] shrink-0 text-right text-[11px] text-[var(--hr-ink-faint)]">
-                  {stage.currently_here > 0 ? `${stage.currently_here} here` : ''}
-                </span>
-              </div>
-            ))}
+          <div>
+            <div className="mb-3 flex items-center gap-4 border-b border-[var(--line)] pb-2">
+              <span className="hr-eyebrow w-[150px] shrink-0">stage</span>
+              <span className="hr-eyebrow flex-1">reached</span>
+              <span className="hr-eyebrow w-[92px] shrink-0 text-right">step conv.</span>
+              <span className="hr-eyebrow w-[80px] shrink-0 text-right">here now</span>
+            </div>
+            <div className="space-y-1.5">
+              {funnel.stages.map((stage, i) => {
+                const drop = stage.conversion_from_previous_pct
+                const leaking = drop !== null && drop < 70
+                return (
+                  <div key={stage.stage} className="group flex items-center gap-4 py-1">
+                    <span className="w-[150px] shrink-0 text-[12.5px] font-medium">
+                      <span className="hr-num mr-2 text-[10.5px] text-[var(--ink-3)]">
+                        {String(i + 1).padStart(2, '0')}
+                      </span>
+                      {analytics.STAGE_LABELS[stage.stage]}
+                    </span>
+                    <div className="flex flex-1 items-center gap-3">
+                      <div
+                        className="hr-funnel-bar"
+                        style={{
+                          width: `${(stage.reached / max) * 100}%`,
+                          background: leaking ? 'var(--amber)' : 'var(--accent)',
+                        }}
+                      />
+                      <span className="hr-num text-[13px] font-semibold">{stage.reached}</span>
+                    </div>
+                    <span className="w-[92px] shrink-0 text-right">
+                      {drop !== null ? (
+                        <span
+                          className="hr-num text-[12px] font-semibold"
+                          style={{ color: leaking ? 'var(--amber)' : 'var(--ink-2)' }}
+                        >
+                          {drop}%
+                        </span>
+                      ) : (
+                        <span className="text-[var(--ink-3)]">—</span>
+                      )}
+                    </span>
+                    <span className="hr-num w-[80px] shrink-0 text-right text-[11px] text-[var(--ink-3)]">
+                      {stage.currently_here > 0 ? stage.currently_here : '·'}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+            <p className="hr-sub mt-4 border-t border-[var(--line)] pt-3 text-[11.5px]">
+              Steps below 70% conversion are highlighted amber — that is where the pipeline leaks.
+            </p>
           </div>
         )}
       </Card>
@@ -270,7 +311,8 @@ function FunnelTab({ funnel }) {
 
 /* ────────────────────────────────────────────── Quality ── */
 
-function QualityTab({ quality, skills }) {
+function QualityTab({ quality, skills, darkMode }) {
+  const t = chartTheme(darkMode)
   const metrics = [
     ['project_score', 'ProjectScore', 'Module 11'],
     ['authenticity', 'Authenticity', 'Module 10'],
@@ -295,22 +337,16 @@ function QualityTab({ quality, skills }) {
             return (
               <tr key={key}>
                 <td className="font-medium">{label}</td>
-                <td className="text-[12px] text-[var(--hr-ink-soft)]">{source}</td>
-                <td className="font-semibold">
-                  {fmt(m.hired_avg)}
-                  <span className="ml-1 text-[11px] text-[var(--hr-ink-faint)]">n={m.hired_n}</span>
+                <td className="text-[12px] text-[var(--ink-2)]">{source}</td>
+                <td>
+                  <span className="hr-num text-[13.5px] font-semibold">{fmt(m.hired_avg)}</span>
+                  <span className="hr-num ml-1.5 text-[10.5px] text-[var(--ink-3)]">n={m.hired_n}</span>
                 </td>
                 <td>
-                  {fmt(m.not_hired_avg)}
-                  <span className="ml-1 text-[11px] text-[var(--hr-ink-faint)]">n={m.not_hired_n}</span>
+                  <span className="hr-num text-[13.5px]">{fmt(m.not_hired_avg)}</span>
+                  <span className="hr-num ml-1.5 text-[10.5px] text-[var(--ink-3)]">n={m.not_hired_n}</span>
                 </td>
-                <td>
-                  {m.delta === null ? '—' : (
-                    <Badge tone={m.delta > 0 ? 'green' : m.delta < 0 ? 'red' : 'grey'}>
-                      {m.delta > 0 ? '+' : ''}{m.delta}
-                    </Badge>
-                  )}
-                </td>
+                <td><Delta value={m.delta} /></td>
               </tr>
             )
           })}
@@ -318,7 +354,7 @@ function QualityTab({ quality, skills }) {
         <p className="hr-sub mt-3">{quality.caveat}</p>
 
         {quality.missing_sources.length > 0 && (
-          <div className="mt-3 border-t border-[var(--hr-line)] pt-3">
+          <div className="mt-3 border-t border-[var(--line)] pt-3">
             <div className="hr-eyebrow mb-2">Not yet available</div>
             <div className="flex flex-wrap gap-2">
               {quality.missing_sources.map(m => (
@@ -343,23 +379,33 @@ function QualityTab({ quality, skills }) {
           <>
             <ResponsiveContainer width="100%" height={Math.max(180, chartData.length * 32)}>
               <BarChart data={chartData} layout="vertical" margin={{ left: 10, right: 20 }}>
-                <CartesianGrid horizontal={false} stroke="#eef1f3" />
-                <XAxis type="number" tick={{ fill: '#8794a3', fontSize: 11 }} allowDecimals={false} />
-                <YAxis type="category" dataKey="skill" width={110} tick={{ fill: '#39424e', fontSize: 12 }} />
+                <CartesianGrid horizontal={false} stroke={t.grid} />
+                <XAxis
+                  type="number" allowDecimals={false} stroke={t.grid}
+                  tick={{ fill: t.axis, fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
+                />
+                <YAxis
+                  type="category" dataKey="skill" width={118} stroke={t.grid}
+                  tick={{ fill: t.label, fontSize: 11.5 }}
+                />
                 <Tooltip
-                  contentStyle={{ border: '1px solid #e8ebee', borderRadius: 3, fontSize: 12 }}
+                  cursor={{ fill: t.grid, fillOpacity: 0.5 }}
+                  contentStyle={{
+                    background: t.tooltipBg, border: `1px solid ${t.tooltipLine}`,
+                    borderRadius: 3, fontSize: 11.5, color: t.ink,
+                  }}
                   formatter={(v, name) => [v, name === 'submissions' ? 'Submissions' : 'Among hires']}
                 />
-                <Bar dataKey="submissions" fill="#2ec866" radius={[0, 2, 2, 0]} barSize={14} />
-                <Bar dataKey="hires" fill="#1f7ae0" radius={[0, 2, 2, 0]} barSize={14} />
+                <Bar dataKey="submissions" fill={t.accent} radius={[0, 2, 2, 0]} barSize={11} />
+                <Bar dataKey="hires" fill={t.blue} radius={[0, 2, 2, 0]} barSize={11} />
               </BarChart>
             </ResponsiveContainer>
-            <div className="mt-2 flex gap-4 text-[11px] text-[var(--hr-ink-soft)]">
+            <div className="mt-3 flex gap-4 text-[11px] text-[var(--ink-2)]">
               <span className="flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-[#2ec866]" /> All submissions
+                <span className="hr-dot" style={{ color: 'var(--accent)' }} /> All submissions
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-[#1f7ae0]" /> Among hires
+                <span className="hr-dot" style={{ color: 'var(--blue)' }} /> Among hires
               </span>
             </div>
           </>
@@ -449,7 +495,7 @@ function PipelineTab({ onError, onChanged }) {
                     {analytics.STAGE_LABELS[row.stage] ?? row.stage}
                   </Badge>
                 </td>
-                <td className="text-[11px] text-[var(--hr-ink-faint)]">
+                <td className="text-[11px] text-[var(--ink-3)]">
                   {row.transitions.length} step{row.transitions.length === 1 ? '' : 's'}
                 </td>
                 <td>

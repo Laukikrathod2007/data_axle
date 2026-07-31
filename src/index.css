@@ -1,9 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300;0,14..32,400;0,14..32,500;0,14..32,600;0,14..32,700;0,14..32,800;0,14..32,900;1,14..32,400;1,14..32,700&display=swap');
+﻿@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300;0,14..32,400;0,14..32,500;0,14..32,600;0,14..32,700;0,14..32,800;0,14..32,900;1,14..32,400;1,14..32,700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss";
+/* Console design layer for the Module 9-12 views (see styles/console.css). */
+@import "./styles/console.css";
 
-/* ─────────────────────────────────────────────
-   Base — Light mode default
-───────────────────────────────────────────── */
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   Base â€” Light mode default
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
@@ -16,18 +19,18 @@ body {
   color: #0f172a;
 }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Light Mode (default)
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 body.theme-light,
 body:not(.theme-dark) {
   background-color: #f8fafc;
   color: #0f172a;
 }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Dark Mode (optional)
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 body.theme-dark {
   background-color: #04080f;
   background-image:
@@ -36,9 +39,9 @@ body.theme-dark {
   color: #f1f5f9;
 }
 
-/* ─────────────────────────────────────────────
-   Clean Card — Light
-───────────────────────────────────────────── */
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   Clean Card â€” Light
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .card-light {
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -61,9 +64,9 @@ body.theme-dark {
   transition: border-color .2s, box-shadow .2s, transform .2s;
 }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Glass Card (dark mode only)
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .glass {
   background: rgba(255,255,255,.04);
   border: 1px solid rgba(255,255,255,.10);
@@ -103,9 +106,9 @@ body.theme-dark {
   box-shadow: 0 0 0 2px rgba(79,70,229,.2), 0 8px 32px rgba(79,70,229,.10) !important;
 }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Landing Hero Banner (light)
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .hero-banner-light {
   background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
   border-radius: 24px;
@@ -119,9 +122,9 @@ body.theme-dark {
   backdrop-filter: blur(40px);
 }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Buttons
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .btn-glass {
   background: rgba(255,255,255,.08);
   border: 1px solid rgba(255,255,255,.18);
@@ -189,15 +192,15 @@ body.theme-dark {
   color: #334155;
 }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Glow Accents
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .glow-indigo { box-shadow: 0 0 24px rgba(99,102,241,.4), 0 0 48px rgba(99,102,241,.15); }
 .glow-text-indigo { text-shadow: 0 0 32px rgba(129,140,248,.5); }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Sidebar rail
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .sidebar-glass {
   background: rgba(4,8,15,.88);
   border-right: 1px solid rgba(255,255,255,.08);
@@ -209,23 +212,23 @@ body.theme-dark {
   box-shadow: 2px 0 12px rgba(0,0,0,.04);
 }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Navbar
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .nav-glass { background: rgba(4,8,15,.80); border-bottom: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(40px); }
 .nav-light  { background: rgba(255,255,255,.95); border-bottom: 1px solid #e2e8f0; backdrop-filter: blur(20px); box-shadow: 0 1px 4px rgba(0,0,0,.05); }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Scrollbar
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 ::-webkit-scrollbar        { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track  { background: transparent; }
 ::-webkit-scrollbar-thumb  { background: rgba(99,102,241,.25); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(99,102,241,.45); }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    View Transitions
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .view-enter {
   animation: fadeSlide .22s ease forwards;
 }
@@ -242,18 +245,18 @@ body.theme-dark {
   to   { opacity: 1; transform: translateX(0); }
 }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Code / Mono
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .code-block {
   font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
   font-size: 12.5px;
   line-height: 1.7;
 }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Gradient text
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .gradient-text {
   background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #6366f1 100%);
   -webkit-background-clip: text;
@@ -267,9 +270,9 @@ body.theme-dark {
   background-clip: text;
 }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Shimmer
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 @keyframes shimmer {
   0%   { background-position: -200% center; }
   100% { background-position:  200% center; }
@@ -280,9 +283,9 @@ body.theme-dark {
   animation: shimmer 4s linear infinite;
 }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Badge / Tag utilities
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .badge-indigo {
   display: inline-flex; align-items: center; gap: 4px;
   background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe;
@@ -299,9 +302,9 @@ body.theme-dark {
   border-radius: 999px; padding: 2px 10px; font-size: 11px; font-weight: 700;
 }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Form inputs
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .input-light {
   width: 100%;
   padding: 10px 14px;
@@ -337,16 +340,16 @@ body.theme-dark {
 .input-dark:focus { border-color: #6366f1; }
 .input-dark::placeholder { color: #475569; }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Section divider
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .section-divider {
   width: 100%; height: 1px; background: #e2e8f0; margin: 0;
 }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Progress bar
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .progress-bar-track {
   height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden;
 }
@@ -356,9 +359,9 @@ body.theme-dark {
   transition: width .5s cubic-bezier(.4,0,.2,1);
 }
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Pulse animation
-───────────────────────────────────────────── */
+â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 @keyframes pulse-ring {
   0%   { transform: scale(1); opacity: .6; }
   100% { transform: scale(1.5); opacity: 0; }
@@ -370,218 +373,4 @@ body.theme-dark {
   border-radius: 50%;
   border: 2px solid #10b981;
   animation: pulse-ring 1.5s ease-out infinite;
-}
-
-/* ═══════════════════════════════════════════════════════════
-   HackerRank-flavoured design layer (hr-*)
-   Flatter, squarer, greener and denser than the indigo shell:
-   white cards on light grey, 3px radii, green primary, dense
-   tables, monospace for hashes and commit SHAs.
-   Scoped with the hr- prefix so existing views are untouched.
-   ═══════════════════════════════════════════════════════════ */
-
-:root {
-  --hr-green: #2ec866;
-  --hr-green-dark: #1ba94c;
-  --hr-green-soft: #e8f9ef;
-  --hr-ink: #39424e;
-  --hr-ink-soft: #6b7b8f;
-  --hr-ink-faint: #8794a3;
-  --hr-line: #e8ebee;
-  --hr-bg: #f7f8f9;
-  --hr-amber: #d97706;
-  --hr-amber-soft: #fef6e7;
-  --hr-red: #dc2626;
-  --hr-red-soft: #fdecec;
-  --hr-blue: #1f7ae0;
-  --hr-blue-soft: #eaf3fd;
-}
-
-.hr-scope {
-  background: var(--hr-bg);
-  color: var(--hr-ink);
-  font-family: 'Roboto', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  letter-spacing: -0.005em;
-}
-
-.hr-card {
-  background: #fff;
-  border: 1px solid var(--hr-line);
-  border-radius: 3px;
-}
-
-.hr-card-pad { padding: 20px 22px; }
-
-.hr-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 22px;
-  border-bottom: 1px solid var(--hr-line);
-}
-
-.hr-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--hr-ink);
-}
-
-.hr-sub {
-  font-size: 12px;
-  color: var(--hr-ink-soft);
-  line-height: 1.55;
-}
-
-.hr-eyebrow {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--hr-ink-faint);
-}
-
-/* ── Buttons ── */
-.hr-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  border-radius: 3px;
-  padding: 9px 18px;
-  font-size: 13px;
-  font-weight: 600;
-  border: 1px solid transparent;
-  cursor: pointer;
-  transition: background .15s, border-color .15s, color .15s;
-  white-space: nowrap;
-}
-.hr-btn-primary { background: var(--hr-green); color: #fff; }
-.hr-btn-primary:hover:not(:disabled) { background: var(--hr-green-dark); }
-.hr-btn-ghost { background: #fff; color: var(--hr-ink); border-color: #c9d1d8; }
-.hr-btn-ghost:hover:not(:disabled) { background: #f4f6f8; }
-.hr-btn-sm { padding: 6px 12px; font-size: 12px; }
-.hr-btn:disabled { opacity: .5; cursor: not-allowed; }
-
-/* ── Inputs ── */
-.hr-input, .hr-select, .hr-textarea {
-  width: 100%;
-  border: 1px solid #c9d1d8;
-  border-radius: 3px;
-  padding: 9px 11px;
-  font-size: 13px;
-  color: var(--hr-ink);
-  background: #fff;
-  outline: none;
-  transition: border-color .15s, box-shadow .15s;
-}
-.hr-input:focus, .hr-select:focus, .hr-textarea:focus {
-  border-color: var(--hr-green);
-  box-shadow: 0 0 0 3px rgba(46, 200, 102, .15);
-}
-.hr-label {
-  display: block;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--hr-ink-soft);
-  margin-bottom: 5px;
-}
-
-/* ── Tabs (underline, green active) ── */
-.hr-tabs {
-  display: flex;
-  gap: 26px;
-  border-bottom: 1px solid var(--hr-line);
-  overflow-x: auto;
-}
-.hr-tab {
-  position: relative;
-  padding: 11px 1px 13px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--hr-ink-soft);
-  background: none;
-  border: none;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.hr-tab:hover { color: var(--hr-ink); }
-.hr-tab-active { color: var(--hr-ink); font-weight: 600; }
-.hr-tab-active::after {
-  content: '';
-  position: absolute;
-  left: 0; right: 0; bottom: -1px;
-  height: 3px;
-  background: var(--hr-green);
-  border-radius: 2px 2px 0 0;
-}
-
-/* ── Badges ── */
-.hr-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border-radius: 3px;
-  padding: 2px 8px;
-  font-size: 11px;
-  font-weight: 600;
-  border: 1px solid transparent;
-}
-.hr-badge-green { background: var(--hr-green-soft); color: var(--hr-green-dark); border-color: #bfe9cf; }
-.hr-badge-amber { background: var(--hr-amber-soft); color: var(--hr-amber); border-color: #f5dfae; }
-.hr-badge-red   { background: var(--hr-red-soft);   color: var(--hr-red);   border-color: #f6c9c9; }
-.hr-badge-blue  { background: var(--hr-blue-soft);  color: var(--hr-blue);  border-color: #c3ddf7; }
-.hr-badge-grey  { background: #f1f3f5; color: var(--hr-ink-soft); border-color: #dfe4e8; }
-
-/* ── Dense table ── */
-.hr-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.hr-table th {
-  text-align: left;
-  padding: 9px 14px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .07em;
-  text-transform: uppercase;
-  color: var(--hr-ink-faint);
-  background: #fafbfc;
-  border-bottom: 1px solid var(--hr-line);
-  white-space: nowrap;
-}
-.hr-table td {
-  padding: 11px 14px;
-  border-bottom: 1px solid #f1f3f5;
-  color: var(--hr-ink);
-  vertical-align: top;
-}
-.hr-table tbody tr:hover { background: #fafbfc; }
-.hr-table tbody tr:last-child td { border-bottom: none; }
-
-/* ── Stat tile ── */
-.hr-stat-value {
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.15;
-  color: var(--hr-ink);
-  font-variant-numeric: tabular-nums;
-}
-.hr-stat-unit { font-size: 13px; font-weight: 500; color: var(--hr-ink-faint); }
-
-/* ── Meter ── */
-.hr-meter { height: 6px; background: #eef1f3; border-radius: 3px; overflow: hidden; }
-.hr-meter > span { display: block; height: 100%; border-radius: 3px; transition: width .35s ease; }
-
-.hr-mono {
-  font-family: 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
-  font-size: 12px;
-}
-
-.hr-divider { height: 1px; background: var(--hr-line); }
-
-/* Funnel bars */
-.hr-funnel-bar {
-  height: 30px;
-  background: linear-gradient(90deg, var(--hr-green) 0%, #56d98a 100%);
-  border-radius: 2px;
-  min-width: 3px;
-  transition: width .4s ease;
 }

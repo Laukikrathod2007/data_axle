@@ -35,14 +35,17 @@ const VIEWS = {
 export default function App() {
   const [activeView, setActiveView] = useState('landing')
   const [roleMode,   setRoleMode]   = useState('applicant') // 'applicant' or 'recruiter'
-  const [darkMode,   setDarkMode]   = useState(false)       // Default LIGHT MODE as requested!
+  // Dark by default: the Module 9-12 console views are designed dark-first.
+  // The navbar toggle still switches to the light variant.
+  const [darkMode,   setDarkMode]   = useState(true)
 
   useEffect(() => {
     if (activeView === 'landing') {
       document.body.style.backgroundColor = '#f4f4f6'
       document.body.style.backgroundImage = 'none'
     } else {
-      document.body.style.backgroundColor = '#f8fafc'
+      // Match the console surfaces so there is no seam at the page edges.
+      document.body.style.backgroundColor = darkMode ? '#0a0c0e' : '#f4f6f8'
       document.body.style.backgroundImage = 'none'
       document.body.classList.toggle('theme-dark',  darkMode)
       document.body.classList.toggle('theme-light', !darkMode)
@@ -71,7 +74,7 @@ export default function App() {
 
   return (
     <div className={`flex min-h-screen font-sans transition-colors duration-300 ${
-      darkMode ? 'bg-[#04080f] text-slate-100' : 'bg-[#f8fafc] text-slate-900'
+      darkMode ? 'bg-[#0a0c0e] text-slate-100' : 'bg-[#f4f6f8] text-slate-900'
     }`}>
       <LeftSidebarRail
         activeView={activeView}

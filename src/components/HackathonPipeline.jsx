@@ -8,7 +8,8 @@ import {
   Trophy, Users, Mail, RefreshCw, Loader2, ShieldCheck, Send, Check, X, Lock,
 } from 'lucide-react'
 import {
-  Badge, Card, EmptyState, ErrorBanner, Field, PageHeader, Row, ScoreRing, Spinner, Stat, Table, Tabs,
+  Badge, Card, EmptyState, ErrorBanner, Field, PageHeader, Row, ScoreRing,
+  SectionLabel, Segments, Spinner, Table, Tabs, Toolbar,
 } from './hr/UI'
 import * as hack from '../lib/hackathonApi'
 import { RISK_TONE } from '../lib/trustApi'
@@ -22,7 +23,7 @@ const TABS = [
 
 const fmt = (n) => (n === null || n === undefined ? '—' : n)
 
-export default function HackathonPipeline() {
+export default function HackathonPipeline({ darkMode = true }) {
   const [tab, setTab] = useState('leaderboard')
   const [events, setEvents] = useState([])
   const [eventRef, setEventRef] = useState('')
@@ -48,10 +49,10 @@ export default function HackathonPipeline() {
   }, [loadEvents])
 
   return (
-    <div className="hr-scope view-enter">
+    <div className={`hr-scope ${darkMode ? 'hr-dark' : ''} view-enter`}>
       <PageHeader
-        badge="Module 11"
-        title="Hackathon-to-Hiring Pipeline"
+        badge="Module 11 · Pipeline"
+        title="Hackathon-to-Hiring"
         subtitle="Turns competition results into recruiter shortlists. ProjectScore aggregates pitch quality, technical execution and verified skills, renormalising weights over whatever data exists."
         actions={
           events.length > 0 && (
@@ -65,19 +66,22 @@ export default function HackathonPipeline() {
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
 
       {caps && (
-        <div className="hr-card mt-4 p-3.5">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <span className="hr-eyebrow">ProjectScore inputs</span>
+        <div className="mt-4">
+          <Toolbar>
+            <span className="hr-eyebrow">ProjectScore</span>
+            <span className="hr-mono text-[var(--ink-3)]">
+              pitch·0.5 + technical·0.3 + skills·0.2
+            </span>
+            <span className="h-3.5 w-px bg-[var(--line-strong)]" />
             {Object.entries(caps.components).map(([key, comp]) => (
-              <span key={key} className="flex items-center gap-1.5 text-[12px]">
-                <Badge tone={comp.available ? 'green' : 'grey'}>
-                  {comp.available ? 'live' : 'pending'}
-                </Badge>
+              <Badge key={key} tone={comp.available ? 'green' : 'grey'} dot>
                 {hack.COMPONENT_LABELS[key] ?? key}
-              </span>
+              </Badge>
             ))}
-          </div>
-          <p className="hr-sub mt-2">{caps.weight_redistribution}</p>
+            <span className="ml-auto text-[11px] text-[var(--ink-3)]">
+              weights renormalise over available inputs
+            </span>
+          </Toolbar>
         </div>
       )}
 
@@ -149,7 +153,7 @@ function LeaderboardTab({ eventRef, onError }) {
         subtitle={board.ranked ? board.note : 'Rank the event to compute ProjectScore and innovation.'}
         actions={
           <>
-            <label className="flex cursor-pointer items-center gap-2 text-[12px] text-[var(--hr-ink-soft)]">
+            <label className="flex cursor-pointer items-center gap-2 text-[12px] text-[var(--ink-2)]">
               <input type="checkbox" checked={recruiterView} onChange={e => setRecruiterView(e.target.checked)} />
               Recruiter view
             </label>
@@ -169,7 +173,7 @@ function LeaderboardTab({ eventRef, onError }) {
               <tr key={entry.submission_id}>
                 <td className="font-semibold">{entry.rank}</td>
                 <td className="font-medium">{entry.team_name}</td>
-                <td className="text-[12px] text-[var(--hr-ink-soft)]">{entry.project_title || '—'}</td>
+                <td className="text-[12px] text-[var(--ink-2)]">{entry.project_title || '—'}</td>
                 <td>
                   {entry.project_score === null
                     ? <Badge tone="grey">no data</Badge>
@@ -180,7 +184,7 @@ function LeaderboardTab({ eventRef, onError }) {
                 <td className="text-[12px]">
                   {entry.members.length}
                   {entry.members_withheld > 0 && (
-                    <span className="ml-1.5 inline-flex items-center gap-1 text-[var(--hr-ink-faint)]">
+                    <span className="ml-1.5 inline-flex items-center gap-1 text-[var(--ink-3)]">
                       <Lock className="h-3 w-3" />{entry.members_withheld} withheld
                     </span>
                   )}
@@ -237,29 +241,36 @@ function EntryDetail({ entry, onError }) {
       <div className="flex flex-col gap-6 lg:flex-row">
         <ScoreRing value={entry.project_score} label="Project" />
 
-        <div className="flex-1 space-y-3">
-          <div className="hr-eyebrow">Components</div>
-          {Object.entries(entry.components ?? {}).map(([key, comp]) => (
-            <div key={key} className="flex items-center gap-3">
-              <span className="w-[150px] shrink-0 text-[12px] font-medium">
-                {hack.COMPONENT_LABELS[key] ?? key}
-              </span>
-              {comp.available ? (
-                <>
-                  <div className="hr-meter w-[140px]">
-                    <span style={{ width: `${comp.value}%`, background: 'var(--hr-green)' }} />
-                  </div>
-                  <span className="hr-mono w-10 text-[12px]">{comp.value}</span>
-                  <span className="hr-mono text-[11px] text-[var(--hr-ink-faint)]">
-                    w={entry.effective_weights?.[key] ?? '—'}
+        <div className="min-w-0 flex-1">
+          <SectionLabel right={<span className="hr-mono text-[10.5px] text-[var(--ink-3)]">value × weight</span>}>
+            score components
+          </SectionLabel>
+          <div className="space-y-2.5">
+            {Object.entries(entry.components ?? {}).map(([key, comp]) => (
+              <div key={key} className="flex items-center gap-3">
+                <span className="w-[132px] shrink-0 text-[12px] font-medium">
+                  {hack.COMPONENT_LABELS[key] ?? key}
+                </span>
+                {comp.available ? (
+                  <>
+                    <div className="w-[150px] shrink-0">
+                      <Segments value={comp.value} segments={12} />
+                    </div>
+                    <span className="hr-num w-9 text-[12.5px] font-semibold">{comp.value}</span>
+                    <span className="hr-num text-[10.5px] text-[var(--ink-3)]">
+                      ×{entry.effective_weights?.[key] ?? '—'}
+                    </span>
+                  </>
+                ) : (
+                  <span className="flex items-center gap-2">
+                    <span className="hr-num text-[11px] text-[var(--ink-3)]">no data</span>
+                    <Badge tone="grey">weight redistributed</Badge>
                   </span>
-                </>
-              ) : (
-                <Badge tone="grey">unavailable — weight redistributed</Badge>
-              )}
-            </div>
-          ))}
-          <p className="hr-sub">
+                )}
+              </div>
+            ))}
+          </div>
+          <p className="hr-sub mt-3">
             {Object.values(entry.components ?? {}).find(c => !c.available)?.detail}
           </p>
         </div>
@@ -270,7 +281,7 @@ function EntryDetail({ entry, onError }) {
           <Row label="Peers compared">{entry.similarity?.peer_count ?? 0}</Row>
           {(entry.similarity?.nearest ?? []).slice(0, 2).map(n => (
             <Row key={n.submission_id} label={`vs ${n.team_name}`}>
-              <span className={n.similarity_pct >= 55 ? 'text-[var(--hr-red)]' : ''}>
+              <span className={n.similarity_pct >= 55 ? 'text-[var(--red)]' : ''}>
                 {n.similarity_pct}%
               </span>
             </Row>
@@ -278,7 +289,7 @@ function EntryDetail({ entry, onError }) {
         </div>
       </div>
 
-      <div className="mt-5 border-t border-[var(--hr-line)] pt-4">
+      <div className="mt-5 border-t border-[var(--line)] pt-4">
         <div className="hr-eyebrow mb-2">Members — authenticity shown beside fit</div>
         {entry.members.length === 0 ? (
           <p className="hr-sub">No members visible. In recruiter view only candidates who opted in appear.</p>
@@ -299,7 +310,7 @@ function EntryDetail({ entry, onError }) {
                     ? <Badge tone={RISK_TONE[m.authenticity.severity] ?? 'grey'}>
                         {m.authenticity.score} · {m.authenticity.severity}
                       </Badge>
-                    : <span className="text-[12px] text-[var(--hr-ink-faint)]">not scored</span>}
+                    : <span className="text-[12px] text-[var(--ink-3)]">not scored</span>}
                 </td>
                 <td className="hr-mono text-[12px]">
                   {m.authenticity?.coverage_pct !== undefined ? `${m.authenticity.coverage_pct}%` : '—'}
@@ -351,10 +362,10 @@ function PerformersTab({ eventRef, onError }) {
                 <td className="font-semibold">{p.rank}</td>
                 <td>
                   <div className="font-medium">{p.display_name || p.candidate_id}</div>
-                  <div className="hr-mono text-[11px] text-[var(--hr-ink-faint)]">{p.candidate_id}</div>
+                  <div className="hr-mono text-[11px] text-[var(--ink-3)]">{p.candidate_id}</div>
                 </td>
                 <td className="text-[12px]">{p.team_name}</td>
-                <td className="text-[12px] text-[var(--hr-ink-soft)]">{p.project_title || '—'}</td>
+                <td className="text-[12px] text-[var(--ink-2)]">{p.project_title || '—'}</td>
                 <td className="font-semibold">{fmt(p.project_score)}</td>
                 <td>{fmt(p.innovation_score)}</td>
                 <td>
@@ -362,7 +373,7 @@ function PerformersTab({ eventRef, onError }) {
                     ? <Badge tone={RISK_TONE[p.authenticity.severity] ?? 'grey'}>
                         {p.authenticity.score} · {p.authenticity.severity}
                       </Badge>
-                    : <span className="text-[12px] text-[var(--hr-ink-faint)]">not scored</span>}
+                    : <span className="text-[12px] text-[var(--ink-3)]">not scored</span>}
                 </td>
                 <td>
                   <button onClick={() => setTarget(p)} className="hr-btn hr-btn-primary hr-btn-sm">
@@ -500,9 +511,9 @@ function OfferCard({ offer, onError, onUpdated }) {
         {offer.grounding?.project_score && <Badge tone="grey">ProjectScore {offer.grounding.project_score}</Badge>}
       </div>
 
-      <div className="hr-card bg-[#fafbfc] p-4">
-        <p className="text-[13px] font-semibold text-[var(--hr-ink)]">{offer.subject}</p>
-        <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--hr-ink)]">{offer.body}</p>
+      <div className="hr-card hr-rail hr-rail-accent bg-[var(--surface-2)] p-4">
+        <p className="text-[13px] font-semibold text-[var(--ink)]">{offer.subject}</p>
+        <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ink)]">{offer.body}</p>
       </div>
 
       {(offer.grounding?.referenced_facts ?? []).length > 0 && (
@@ -516,7 +527,7 @@ function OfferCard({ offer, onError, onUpdated }) {
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--hr-line)] pt-3">
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--line)] pt-3">
         <button
           onClick={() => setStatus('approved')}
           disabled={busy || offer.status !== 'draft'}
@@ -539,7 +550,7 @@ function OfferCard({ offer, onError, onUpdated }) {
         >
           <X className="h-3.5 w-3.5" /> Discard
         </button>
-        <span className="self-center text-[11px] text-[var(--hr-ink-faint)]">
+        <span className="self-center text-[11px] text-[var(--ink-3)]">
           Sending is blocked until a human approves the draft.
         </span>
       </div>
@@ -704,7 +715,7 @@ function SetupTab({ eventRef, onError, onEventsChanged }) {
                 <td className="hr-mono text-[12px]">{s.submission_key}</td>
                 <td className="font-medium">{s.team_name}</td>
                 <td className="text-[12px]">{s.project_title || '—'}</td>
-                <td className="text-[12px] text-[var(--hr-ink-soft)]">{s.tech_stack || '—'}</td>
+                <td className="text-[12px] text-[var(--ink-2)]">{s.tech_stack || '—'}</td>
                 <td className="hr-mono text-[11px]">{s.repo_url || '—'}</td>
                 <td className="text-[12px]">
                   {s.members.length}

@@ -8,8 +8,8 @@ import {
   GitCommit, Hash, Users, ShieldAlert, RefreshCw, Search, Upload, Info, FileCheck2, Loader2,
 } from 'lucide-react'
 import {
-  Badge, Card, CoverageNote, EmptyState, ErrorBanner, Field, PageHeader, Row,
-  ScoreRing, Spinner, Stat, Table, Tabs,
+  Badge, Card, CoverageNote, EmptyState, ErrorBanner, Field, Note, PageHeader, Row,
+  ScoreRing, SectionLabel, Segments, Spinner, Stat, Table, Tabs, Toolbar, scoreTone, toneColor,
 } from './hr/UI'
 import * as trust from '../lib/trustApi'
 
@@ -22,7 +22,20 @@ const TABS = [
 
 const fmt = (n) => (n === null || n === undefined ? '—' : n)
 
-export default function FraudGuard() {
+function SignalPill({ label, value }) {
+  return (
+    <span className="flex items-baseline gap-1.5">
+      <span className="hr-num text-[14px] font-semibold text-[var(--ink)]">{value}</span>
+      <span className="hr-eyebrow">{label}</span>
+    </span>
+  )
+}
+
+function Divider() {
+  return <span className="h-3.5 w-px bg-[var(--line-strong)]" />
+}
+
+export default function FraudGuard({ darkMode = true }) {
   const [tab, setTab] = useState('authenticity')
   const [caps, setCaps] = useState(null)
   const [overview, setOverview] = useState(null)
@@ -42,30 +55,45 @@ export default function FraudGuard() {
   }, [refreshOverview])
 
   return (
-    <div className="hr-scope view-enter">
+    <div className={`hr-scope ${darkMode ? 'hr-dark' : ''} view-enter`}>
       <PageHeader
-        badge="Module 10"
-        title="Trust & Git-Forensics Fraud Guard"
-        subtitle="Aggregates integrity signals from every module and adds commit-velocity forensics plus cryptographic certificate checks. Every output is an advisory risk signal — never an automatic rejection."
+        badge="Module 10 · Trust Engine"
+        title="Fraud Guard & Git-Forensics"
+        subtitle="Aggregates integrity signals from every module, then adds commit-velocity forensics and cryptographic certificate checks. Every output is an advisory risk signal — never an automatic rejection."
         actions={
           <button onClick={refreshOverview} className="hr-btn hr-btn-ghost hr-btn-sm">
             <RefreshCw className="h-3.5 w-3.5" /> Refresh
           </button>
+        }
+        meta={
+          overview && (
+            <Toolbar>
+              <SignalPill label="Scored" value={overview.candidates_scored} />
+              <Divider />
+              <SignalPill label="Signals" value={overview.total_signals} />
+              <Divider />
+              {['clear', 'low', 'medium', 'high'].map(sev => (
+                <Badge key={sev} tone={trust.RISK_TONE[sev]} dot>
+                  {sev} {overview.by_severity?.[sev] ?? 0}
+                </Badge>
+              ))}
+              <span className="ml-auto flex items-center gap-1.5 text-[11px] text-[var(--ink-3)]">
+                <span className="hr-dot" style={{ color: caps?.git_forensics.github_token_configured ? 'var(--accent)' : 'var(--amber)' }} />
+                GitHub {caps?.git_forensics.rate_limit_per_hour ?? '—'}/hr
+              </span>
+            </Toolbar>
+          )
         }
       />
 
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
 
       {caps && !caps.git_forensics.github_token_configured && (
-        <div className="hr-card mt-4 border-l-[3px] border-l-[var(--hr-amber)] p-3.5">
-          <div className="flex items-start gap-2">
-            <Info className="mt-px h-4 w-4 shrink-0 text-[var(--hr-amber)]" />
-            <p className="hr-sub">
-              <span className="font-semibold text-[var(--hr-ink)]">No GITHUB_TOKEN configured.</span>{' '}
-              GitHub allows {caps.git_forensics.rate_limit_per_hour} requests/hour unauthenticated and
-              forensics spends one per commit — roughly two runs an hour before a rate limit.
-            </p>
-          </div>
+        <div className="mt-4">
+          <Note tone="amber" icon={Info} title="No GITHUB_TOKEN configured.">
+            GitHub allows {caps.git_forensics.rate_limit_per_hour} requests/hour unauthenticated and
+            forensics spends one per commit — roughly two runs an hour before a rate limit.
+          </Note>
         </div>
       )}
 
@@ -150,21 +178,27 @@ function AuthenticityTab({ overview, onError, onChanged }) {
         </form>
 
         {record && (
-          <div className="mt-5 border-t border-[var(--hr-line)] pt-5">
-            <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-              <ScoreRing value={record.score} label="Authentic" />
-              <div className="flex-1 space-y-2">
+          <div className="mt-5 border-t border-[var(--line)] pt-5">
+            <div className="flex flex-col gap-7 sm:flex-row sm:items-center">
+              <ScoreRing
+                value={record.score}
+                label="Authentic"
+                tone={trust.RISK_TONE[record.severity]}
+                caption={`${record.signals_considered} signal${record.signals_considered === 1 ? '' : 's'}`}
+              />
+              <div className="min-w-0 flex-1 space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={trust.RISK_TONE[record.severity] ?? 'grey'}>{record.severity}</Badge>
+                  <Badge tone={trust.RISK_TONE[record.severity] ?? 'grey'} dot>{record.severity} risk</Badge>
                   <Badge tone="grey">{record.recommendation.replace(/_/g, ' ')}</Badge>
-                  <span className="text-[12px] text-[var(--hr-ink-soft)]">
-                    {record.signals_considered} signal{record.signals_considered === 1 ? '' : 's'} considered
-                  </span>
+                  <Badge tone={record.summary_source === 'gemini' ? 'blue' : 'grey'}>
+                    {record.summary_source}
+                  </Badge>
                 </div>
                 <p className="hr-sub">{record.summary}</p>
-                <p className="text-[11px] text-[var(--hr-ink-faint)]">
-                  Summary source: {record.summary_source}
-                </p>
+                <div>
+                  <SectionLabel>risk level</SectionLabel>
+                  <Segments value={record.score} tone={trust.RISK_TONE[record.severity]} segments={20} />
+                </div>
               </div>
             </div>
 
@@ -180,9 +214,11 @@ function AuthenticityTab({ overview, onError, onChanged }) {
                     <tr key={d.signal_type}>
                       <td className="font-medium">{d.signal_type.replace(/_/g, ' ')}</td>
                       <td><Badge tone={trust.SEVERITY_TONE[d.worst_severity] ?? 'grey'}>{d.worst_severity}</Badge></td>
-                      <td>{d.occurrences}</td>
-                      <td className="hr-mono text-[var(--hr-red)]">−{d.points}</td>
-                      <td className="max-w-[420px] text-[12px] text-[var(--hr-ink-soft)]">{d.example}</td>
+                      <td className="hr-num">{d.occurrences}</td>
+                      <td className="hr-num text-[13px] font-semibold" style={{ color: 'var(--red)' }}>
+                        −{d.points}
+                      </td>
+                      <td className="max-w-[420px] text-[12px] text-[var(--ink-2)]">{d.example}</td>
                     </tr>
                   ))}
                 </Table>
@@ -199,7 +235,7 @@ function AuthenticityTab({ overview, onError, onChanged }) {
                       <td className="font-medium">{s.signal_type.replace(/_/g, ' ')}</td>
                       <td><Badge tone={trust.SEVERITY_TONE[s.severity] ?? 'grey'}>{s.severity}</Badge></td>
                       <td><Badge tone={s.source === 'ai' ? 'blue' : 'grey'}>{s.source === 'ai' ? 'AI' : 'computed'}</Badge></td>
-                      <td className="max-w-[420px] text-[12px] text-[var(--hr-ink-soft)]">{s.detail}</td>
+                      <td className="max-w-[420px] text-[12px] text-[var(--ink-2)]">{s.detail}</td>
                     </tr>
                   ))}
                 </Table>
@@ -212,8 +248,8 @@ function AuthenticityTab({ overview, onError, onChanged }) {
       {overview && (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label="Candidates scored" value={overview.candidates_scored} />
-            <Stat label="Total signals" value={overview.total_signals} />
+            <Stat label="Candidates scored" value={overview.candidates_scored} tone="grey" />
+            <Stat label="Signals aggregated" value={overview.total_signals} tone="grey" />
             <Stat label="Clear" value={overview.by_severity?.clear ?? 0} tone="green" />
             <Stat
               label="Needs review"
@@ -222,20 +258,29 @@ function AuthenticityTab({ overview, onError, onChanged }) {
             />
           </div>
 
-          <Card title="Lowest authenticity" subtitle="Ranked ascending. Review, don't reject.">
+          <Card
+            title="Lowest authenticity"
+            subtitle="Ranked ascending. These are candidates to look at, not candidates to reject."
+            padded={overview.needs_review.length === 0}
+          >
             {overview.needs_review.length === 0 ? (
               <EmptyState icon={ShieldAlert} title="No candidates scored yet"
                 hint="Run a check on the other tabs, then recompute a candidate's score." />
             ) : (
-              <Table columns={['Candidate', 'Score', 'Severity', 'Recommendation', 'Signals', 'Coverage']}>
+              <Table columns={['Candidate', 'Score', 'Risk', 'Level', 'Recommendation', 'Signals', 'Coverage']}>
                 {overview.needs_review.map(row => (
                   <tr key={row.candidate_id}>
                     <td className="hr-mono">{row.candidate_id}</td>
-                    <td className="font-semibold">{row.score}</td>
-                    <td><Badge tone={trust.RISK_TONE[row.severity] ?? 'grey'}>{row.severity}</Badge></td>
+                    <td className="hr-num text-[14px] font-semibold"
+                        style={{ color: toneColor(trust.RISK_TONE[row.severity]) }}>
+                      {row.score}
+                    </td>
+                    <td><Badge tone={trust.RISK_TONE[row.severity] ?? 'grey'} dot>{row.severity}</Badge></td>
+                    <td className="w-[110px]"><Segments value={row.score} segments={10}
+                        tone={trust.RISK_TONE[row.severity]} /></td>
                     <td className="text-[12px]">{row.recommendation.replace(/_/g, ' ')}</td>
-                    <td>{row.signals_considered}</td>
-                    <td>{fmt(row.coverage_pct)}%</td>
+                    <td className="hr-num">{row.signals_considered}</td>
+                    <td className="hr-num">{fmt(row.coverage_pct)}%</td>
                   </tr>
                 ))}
               </Table>
@@ -249,11 +294,11 @@ function AuthenticityTab({ overview, onError, onChanged }) {
                   const max = Math.max(...Object.values(overview.signals_by_type))
                   return (
                     <div key={type} className="flex items-center gap-3">
-                      <span className="w-[230px] shrink-0 text-[12px] text-[var(--hr-ink)]">
+                      <span className="w-[230px] shrink-0 text-[12px] text-[var(--ink)]">
                         {type.replace(/_/g, ' ')}
                       </span>
                       <div className="hr-meter flex-1">
-                        <span style={{ width: `${(count / max) * 100}%`, background: 'var(--hr-blue)' }} />
+                        <span style={{ width: `${(count / max) * 100}%`, background: 'var(--blue)' }} />
                       </div>
                       <span className="hr-mono w-8 text-right text-[12px]">{count}</span>
                     </div>
@@ -364,7 +409,7 @@ function ForensicsTab({ onError, onChanged }) {
                   <tr key={i}>
                     <td><Badge tone={trust.SEVERITY_TONE[f.severity] ?? 'grey'}>{f.severity}</Badge></td>
                     <td className="font-medium">{f.type.replace(/_/g, ' ')}</td>
-                    <td className="text-[12px] text-[var(--hr-ink-soft)]">{f.detail}</td>
+                    <td className="text-[12px] text-[var(--ink-2)]">{f.detail}</td>
                   </tr>
                 ))}
               </Table>
@@ -387,7 +432,7 @@ function ForensicsTab({ onError, onChanged }) {
                       ? <Badge tone="green">ok</Badge>
                       : <Badge tone={trust.SEVERITY_TONE[row.severity] ?? 'grey'}>{row.severity}</Badge>}
                   </td>
-                  <td className="max-w-[280px] truncate text-[12px] text-[var(--hr-ink-soft)]">{row.message}</td>
+                  <td className="max-w-[280px] truncate text-[12px] text-[var(--ink-2)]">{row.message}</td>
                 </tr>
               ))}
             </Table>
@@ -405,7 +450,7 @@ function ForensicsTab({ onError, onChanged }) {
                 <td>{r.commits_analyzed}</td>
                 <td className="font-semibold">{fmt(r.organic_score)}</td>
                 <td>{r.dump_commits}</td>
-                <td className="text-[12px] text-[var(--hr-ink-faint)]">{new Date(r.analyzed_at).toLocaleString()}</td>
+                <td className="text-[12px] text-[var(--ink-3)]">{new Date(r.analyzed_at).toLocaleString()}</td>
               </tr>
             ))}
           </Table>
@@ -463,18 +508,12 @@ function CertificatesTab({ caps, onError, onChanged }) {
 
   return (
     <>
-      <div className="hr-card border-l-[3px] border-l-[var(--hr-blue)] p-3.5">
-        <div className="flex items-start gap-2">
-          <Info className="mt-px h-4 w-4 shrink-0 text-[var(--hr-blue)]" />
-          <p className="hr-sub">
-            <span className="font-semibold text-[var(--hr-ink)]">Measured limitation.</span>{' '}
-            Coursera returns HTTP 200 and echoes a fabricated ID back in the page body; Credly returns an
-            empty JS shell. An HTTP probe can prove a credential <em>absent</em> (a real 404) but cannot
-            prove one valid, so nothing is auto-marked verified. Actionable outcomes are
-            “not found at issuer” and “same file as another candidate”.
-          </p>
-        </div>
-      </div>
+      <Note tone="blue" icon={Info} title="Measured limitation.">
+        Coursera returns HTTP 200 and echoes a fabricated ID back in the page body; Credly returns an
+        empty JS shell. An HTTP probe can prove a credential <em>absent</em> (a real 404) but cannot
+        prove one valid, so nothing is auto-marked verified. The actionable outcomes are
+        “not found at issuer” and “same file as another candidate”.
+      </Note>
 
       <Card title="Verify a certificate" subtitle="SHA-256 fingerprint plus an issuer-verifier probe where one exists.">
         <form onSubmit={submit} className="space-y-3">
@@ -511,7 +550,7 @@ function CertificatesTab({ caps, onError, onChanged }) {
         </form>
 
         {result && (
-          <div className="mt-5 border-t border-[var(--hr-line)] pt-4">
+          <div className="mt-5 border-t border-[var(--line)] pt-4">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={trust.CERT_STATUS_TONE[result.status] ?? 'grey'}>
                 {trust.CERT_STATUS_LABEL[result.status] ?? result.status}
@@ -548,7 +587,7 @@ function CertificatesTab({ caps, onError, onChanged }) {
                     {trust.CERT_STATUS_LABEL[c.status] ?? c.status}
                   </Badge>
                 </td>
-                <td className="hr-mono text-[11px] text-[var(--hr-ink-faint)]">{c.file_sha256.slice(0, 16)}…</td>
+                <td className="hr-mono text-[11px] text-[var(--ink-3)]">{c.file_sha256.slice(0, 16)}…</td>
               </tr>
             ))}
           </Table>
@@ -647,7 +686,7 @@ function DuplicatesTab({ onError, onChanged }) {
                   </td>
                   <td className="hr-mono">{m.name_similarity_pct}%</td>
                   <td className="hr-mono">{m.resume_similarity_pct}%</td>
-                  <td className="text-[12px] text-[var(--hr-ink-soft)]">
+                  <td className="text-[12px] text-[var(--ink-2)]">
                     <ul className="space-y-0.5">
                       {m.reasons.map((r, i) => <li key={i}>· {r}</li>)}
                     </ul>

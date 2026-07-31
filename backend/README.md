@@ -4,9 +4,25 @@ FastAPI + SQLAlchemy backend for the TalentIQ platform. Implemented so far:
 
 - **Module 9** — AI PPT Analyzer & Presentation Intelligence (`/api/v1/pitch`)
 - **Module 10** — Data Axle Trust & Git-Forensics Fraud Guard (`/api/v1/trust`)
+- **Module 11** — Hackathon-to-Hiring Pipeline (`/api/v1/hackathon`)
 
-Modules 1–8 and 11–12 are not built yet; this doc explains the layout so they slot in
-without rework.
+Modules 1–8 are owned by other team members. Module 12 is next. This doc explains the
+layout so everything slots in without rework.
+
+### How 9, 10 and 11 connect
+
+```
+Module 9  pitch analysis ──────────┐
+                                   ├──> Module 11 ProjectScore ──> leaderboard ──> offer draft
+Module 10 git forensics ───────────┘                                    │
+                                                                        │
+Module 11 cross-submission overlap ──> fraud_signals ──> Module 10 authenticity ──┘
+                                                          (shown beside fit)
+```
+
+The loop closes: Module 11's innovation comparison writes overlap findings into
+`fraud_signals`, Module 10 folds those into the Candidate Authenticity Score, and Module 11's
+recruiter leaderboard displays that score next to the team's rank.
 
 ---
 
@@ -188,6 +204,65 @@ clean record, and the payload says so. The score is fully deterministic; the opt
 
 ---
 
+## 3c. Module 11 — Hackathon-to-Hiring Pipeline
+
+An orchestration layer. It computes nothing itself except the weighted aggregation and the
+cross-submission comparison; every score component is read from another module's output.
+
+**Endpoints** (all under `/api/v1/hackathon`):
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST/GET | `/events`, `/events/{ref}` | Event CRUD. `{ref}` accepts id **or** slug |
+| POST/GET | `/events/{ref}/submissions` | Team entries |
+| GET | `/submissions/{ref}` | One submission (id or `submission_key`) |
+| GET | `/submissions/{ref}/score` | Live ProjectScore breakdown, per component |
+| POST | `/submissions/{ref}/members` | Add a team member |
+| PATCH | `/submissions/{ref}/members/{cid}/consent` | Candidate-controlled recruiter visibility |
+| POST | `/events/{ref}/rank` | Recompute ProjectScore + innovation for the event. No AI cost |
+| GET | `/events/{ref}/leaderboard` | Ranked entries. `?recruiter_view=true` hides non-consenting members |
+| GET | `/events/{ref}/top-performers` | Consenting individuals from the top teams |
+| POST | `/submissions/{ref}/refresh-authenticity` | Recompute Module 10 scores for the team |
+| POST | `/submissions/{ref}/offer` | 1-click AI offer draft |
+| GET/PATCH | `/offers`, `/offers/{id}` | List / approve / send / discard |
+| GET | `/capabilities` | Which score components are wired up |
+
+**`submission_key` is the join key.** It is what you pass as `submission_id` to Module 9's
+`/pitch/analyze` and Module 10's `/trust/git-forensics`. Get it wrong and the components
+show up as unavailable.
+
+**ProjectScore** = `pitch × 0.5 + technical_execution × 0.3 + verified_skills × 0.2`, with
+**weights renormalised over whatever is available** — the same dynamic redistribution the PRD
+specifies for the Talent Score. Component sources:
+
+| Component | Source | Status |
+|---|---|---|
+| `pitch` | Module 9 `pitch_analyses.overall_score` | available |
+| `technical_execution` | Module 10 `commit_forensics_log.organic_score` | available — **Module 8's team-contribution signal should supersede this** |
+| `verified_skills` | Module 6 verifications | not built; weight redistributed |
+
+Worked example from a real run: a team with a pitch score of 71.5 and organic score of 100,
+missing Module 6, scores **82.2** with weights renormalised to `pitch 0.625 / technical 0.375`
+and `coverage_pct: 80`. A team with nothing attached returns `project_score: null` and sorts
+last rather than being treated as a zero.
+
+**Innovation** is relative to the event: each submission's problem + solution text is compared
+against every other entry, blending phrase overlap (shingles) with concept overlap (keywords),
+weighting the single closest match above the field average. Two teams submitting near-identical
+write-ups both scored innovation 25.2 at 93.5% similarity, while an unrelated entry scored 100.
+
+**Consent is opt-in and defaults to off.** Nobody appears in `recruiter_view`, `top-performers`,
+or is eligible for an offer without explicitly opting in, and revoking consent immediately
+removes them and blocks further drafts (403 `consent_required`).
+
+**Offers** are drafted by the Offer Drafting Agent, grounded only in verified facts, and are
+forbidden from stating salary, equity or start date. Nothing auto-sends: `sent` is rejected with
+409 unless the draft was `approved` first.
+
+**Tables:** `hackathon_events`, `submissions`, `submission_members`, `rankings`, `offer_drafts`.
+
+---
+
 ## 4. Testing it
 
 Sample decks are in `samples/` (regenerate with
@@ -236,6 +311,32 @@ curl -X POST http://localhost:8000/api/v1/trust/duplicate-scan -H "Content-Type:
 
 ---
 
+**Module 11** full pipeline, using the sample decks above:
+
+```bash
+curl -X POST localhost:8000/api/v1/hackathon/events -H "Content-Type: application/json" \
+  -d '{"slug":"logic-loop-2026","name":"Logic Loop Hackathon 2026","organizer":"Data Axle"}'
+
+curl -X POST localhost:8000/api/v1/hackathon/events/logic-loop-2026/submissions \
+  -H "Content-Type: application/json" \
+  -d '{"submission_key":"team-meditriage","team_name":"Midnight Ciphers","project_title":"MediTriage AI","problem_statement":"Rural clinics see 180 patients per doctor per day.","solution_summary":"Offline-first Android app scoring severity on device.","repo_url":"https://github.com/octocat/Spoon-Knife"}'
+
+curl -X POST localhost:8000/api/v1/hackathon/submissions/team-meditriage/members \
+  -H "Content-Type: application/json" \
+  -d '{"candidate_id":"cand-a","display_name":"Aayush","consent_to_share":true}'
+
+# Attach evidence using the SAME submission_key, then rank
+curl -X POST localhost:8000/api/v1/pitch/analyze \
+  -F "file=@samples/strong-deck-meditriage.pptx" -F "submission_id=team-meditriage"
+curl -X POST localhost:8000/api/v1/trust/git-forensics -H "Content-Type: application/json" \
+  -d '{"repo":"octocat/Spoon-Knife","submission_id":"team-meditriage","max_commits":5}'
+
+curl -X POST localhost:8000/api/v1/hackathon/events/logic-loop-2026/rank
+curl "localhost:8000/api/v1/hackathon/events/logic-loop-2026/leaderboard?recruiter_view=true"
+```
+
+---
+
 ## 5. Known constraints
 
 - **GitHub unauthenticated limit is 60 requests/hour**, and Module 10 spends one call per
@@ -243,6 +344,10 @@ curl -X POST http://localhost:8000/api/v1/trust/duplicate-scan -H "Content-Type:
   hour before HTTP 429 `github_rate_limited`. Set a token.
 - **No certificate can be automatically marked `verified`** — see Module 10 above. This is
   deliberate; the alternative is confident false positives.
+- **Thinking models can truncate JSON.** Reasoning tokens count toward `maxOutputTokens`,
+  so a tight budget gets cut off mid-string. The Gemini client now treats a truncated
+  response as a model-specific failure and falls through to the next model in the chain;
+  if you add a new LLM call, give it a generous token budget (8192+).
 - **Gemini free tier: 20 requests per day, per model.** The quota is metered *per model*
   (`GenerateRequestsPerDayPerProjectPerModel`), which is why `GEMINI_FALLBACK_MODELS` lists
   six extras — that's ~140 analyses/day. When all are exhausted you get HTTP 429 with

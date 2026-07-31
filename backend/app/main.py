@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import init_db
 from app.core.errors import register_exception_handlers
-from app.routers import pitch, trust
+from app.routers import hackathon, pitch, trust
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s — %(message)s")
 
@@ -24,8 +24,8 @@ app = FastAPI(
     title=settings.APP_NAME,
     version="0.1.0",
     description=(
-        "AI talent intelligence API. Implemented: Module 9 (Pitch Deck Intelligence) "
-        "and Module 10 (Trust & Git-Forensics Fraud Guard)."
+        "AI talent intelligence API. Implemented: Module 9 (Pitch Deck Intelligence), "
+        "Module 10 (Trust & Git-Forensics Fraud Guard), Module 11 (Hackathon-to-Hiring)."
     ),
     lifespan=lifespan,
 )
@@ -41,6 +41,7 @@ app.add_middleware(
 register_exception_handlers(app)
 app.include_router(pitch.router, prefix=settings.API_PREFIX)
 app.include_router(trust.router, prefix=settings.API_PREFIX)
+app.include_router(hackathon.router, prefix=settings.API_PREFIX)
 
 
 @app.get("/health", tags=["system"])

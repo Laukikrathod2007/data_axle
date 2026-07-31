@@ -299,7 +299,11 @@ def _llm_summary(
         "properties": {"summary": {"type": "STRING"}},
         "required": ["summary"],
     }
-    result = gemini_client.generate_json(prompt=prompt, response_schema=schema, temperature=0.2, max_output_tokens=1024)
+    # 8192, not a tight budget: thinking tokens count toward the limit and would
+    # otherwise truncate the JSON.
+    result = gemini_client.generate_json(
+        prompt=prompt, response_schema=schema, temperature=0.2, max_output_tokens=8192
+    )
     summary = (result.data.get("summary") or "").strip()
     if not summary:
         raise ValueError("empty summary returned")

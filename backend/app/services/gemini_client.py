@@ -32,6 +32,21 @@ class GeminiResult:
         self.model = model
 
 
+class _UnusableResponse(Exception):
+    """A 200 whose payload we cannot use (truncated, empty, or malformed JSON).
+
+    Raised internally so `generate_json` can fall through to the next model. Thinking
+    models vary wildly in how many tokens they spend reasoning before emitting JSON,
+    so one model truncating says nothing about the next.
+    """
+
+    def __init__(self, message: str, *, code: str, finish_reason: str, chars_received: int = 0):
+        super().__init__(message)
+        self.code = code
+        self.finish_reason = finish_reason
+        self.chars_received = chars_received
+
+
 @lru_cache
 def _tls_verify() -> ssl.SSLContext | bool:
     """Resolve outbound TLS trust, tolerating networks with an inspecting proxy."""
@@ -92,6 +107,7 @@ def generate_json(
     }
 
     last_error: str | None = None
+    last_unusable: _UnusableResponse | None = None
     rate_limited = False
 
     with httpx.Client(timeout=settings.GEMINI_TIMEOUT_SECONDS, verify=_tls_verify()) as client:
@@ -112,7 +128,14 @@ def generate_json(
                     break
 
                 if response.status_code == 200:
-                    return GeminiResult(_parse_response(response.json()), model)
+                    try:
+                        return GeminiResult(_parse_response(response.json()), model)
+                    except _UnusableResponse as exc:
+                        # Model-specific problem. The next model may well cope, so keep going.
+                        last_error = f"{model}: {exc}"
+                        last_unusable = exc
+                        logger.warning("Unusable response from %s: %s", model, exc)
+                        break
 
                 last_error = f"{model}: HTTP {response.status_code} {_error_message(response)}"
                 logger.warning("Gemini rejected request on %s: %s", model, last_error)
@@ -152,6 +175,19 @@ def generate_json(
             details={"last_error": last_error},
         )
 
+    if last_unusable is not None:
+        raise ApiError(
+            "Every configured Gemini model returned an unusable response. "
+            f"Last: {last_unusable}. If this is a truncation, raise max_output_tokens.",
+            code=last_unusable.code,
+            status_code=502,
+            details={
+                "finish_reason": last_unusable.finish_reason,
+                "chars_received": last_unusable.chars_received,
+                "models_tried": settings.gemini_models,
+            },
+        )
+
     raise ApiError(
         f"Gemini analysis failed. Last error — {last_error}",
         code="gemini_request_failed",
@@ -182,24 +218,38 @@ def _parse_response(body: dict) -> dict:
         raise ApiError(f"Gemini returned no content ({reason}).", code="gemini_empty_response", status_code=502)
 
     candidate = candidates[0]
+    finish = candidate.get("finishReason", "unknown")
     parts = (candidate.get("content") or {}).get("parts", [])
     # Thinking models emit internal reasoning parts; only the answer parts are JSON.
     text = "".join(part.get("text", "") for part in parts if not part.get("thought"))
+
     if not text.strip():
-        finish = candidate.get("finishReason", "unknown")
-        raise ApiError(
-            f"Gemini returned an empty response (finishReason={finish}).",
+        raise _UnusableResponse(
+            f"empty response (finishReason={finish})",
             code="gemini_empty_response",
-            status_code=502,
+            finish_reason=finish,
         )
 
     try:
         parsed = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise ApiError("Gemini returned malformed JSON.", code="gemini_invalid_json", status_code=502) from exc
+        # Reasoning tokens count toward maxOutputTokens, so a thinking model can burn
+        # the whole budget and get cut off mid-string.
+        code = "gemini_response_truncated" if finish == "MAX_TOKENS" else "gemini_invalid_json"
+        raise _UnusableResponse(
+            f"{'truncated at the output token limit' if finish == 'MAX_TOKENS' else 'malformed JSON'} "
+            f"(finishReason={finish}, {len(text)} chars)",
+            code=code,
+            finish_reason=finish,
+            chars_received=len(text),
+        ) from exc
 
     if not isinstance(parsed, dict):
-        raise ApiError("Gemini returned an unexpected JSON shape.", code="gemini_invalid_json", status_code=502)
+        raise _UnusableResponse(
+            "unexpected JSON shape (expected an object)",
+            code="gemini_invalid_json",
+            finish_reason=finish,
+        )
     return parsed
 
 

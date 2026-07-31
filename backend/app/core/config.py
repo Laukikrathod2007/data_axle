@@ -39,6 +39,18 @@ class Settings(BaseSettings):
     MAX_UPLOAD_MB: int = 25
     MAX_INLINE_PDF_MB: int = 18
 
+    # GitHub (Module 10 Git-Forensics). Optional, but raises the rate limit from
+    # 60 to 5000 requests/hour, which matters because commit stats need one call each.
+    GITHUB_TOKEN: str = ""
+    GITHUB_API_BASE: str = "https://api.github.com"
+    FORENSICS_MAX_COMMITS: int = 40
+
+    # Code-dump thresholds: a commit landing this much code this fast is implausible.
+    DUMP_CRITICAL_SECONDS: int = 60
+    DUMP_CRITICAL_LINES: int = 5000
+    DUMP_WARNING_SECONDS: int = 300
+    DUMP_WARNING_LINES: int = 2000
+
     # Optional explicit path to LibreOffice (pptx -> pdf conversion)
     SOFFICE_PATH: str = ""
 

@@ -1,4 +1,6 @@
-import { Compass, Home, User, FileText, Brain, Video, Shield, Trophy, Bot, BarChart3 } from 'lucide-react'
+import {
+  Compass, Home, User, FileText, Brain, Video, Shield, Trophy, Bot, BarChart3, FileBarChart,
+} from 'lucide-react'
 
 const APPLICANT_NAV = [
   { id: 'mercor',    label: 'Explore',      icon: Compass  },
@@ -8,12 +10,13 @@ const APPLICANT_NAV = [
 ]
 
 const RECRUITER_NAV = [
-  { id: 'recruiter', label: 'Candidates',   icon: Brain    },
-  { id: 'trugen',    label: 'AI Interview', icon: Video    },
-  { id: 'pitch',     label: 'Pitch Deck',   icon: BarChart3},
-  { id: 'fraud',     label: 'FraudGuard',   icon: Shield   },
-  { id: 'hackathon', label: 'Pipeline',     icon: Trophy   },
-  { id: 'swarm',     label: 'AI Swarm',     icon: Bot      },
+  { id: 'recruiter', label: 'Candidates',   icon: Brain      },
+  { id: 'trugen',    label: 'AI Interview', icon: Video      },
+  { id: 'pitch',     label: 'Pitch Deck',   icon: FileBarChart },
+  { id: 'fraud',     label: 'FraudGuard',   icon: Shield     },
+  { id: 'hackathon', label: 'Hackathon',    icon: Trophy     },
+  { id: 'analytics', label: 'Analytics',    icon: BarChart3  },
+  { id: 'swarm',     label: 'AI Swarm',     icon: Bot        },
 ]
 
 export default function LeftSidebarRail({ activeView, setActiveView, roleMode, setRoleMode, darkMode }) {
@@ -23,18 +26,18 @@ export default function LeftSidebarRail({ activeView, setActiveView, roleMode, s
   return (
     <aside className={`fixed left-0 top-0 z-40 flex h-screen w-[72px] flex-col items-center justify-between py-4 transition-all ${
       darkMode
-        ? 'bg-[#060b12] border-r border-white/[0.07]'
-        : 'bg-white border-r border-slate-200 shadow-sm'
+        ? 'bg-[#070909] border-r border-[#1c2227]'
+        : 'bg-white border-r border-[#e3e7ea]'
     }`}>
 
       {/* Logo */}
       <div className="flex flex-col items-center gap-5 w-full px-2">
         <button
           onClick={() => setActiveView('landing')}
-          className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white font-black text-sm shadow-md hover:bg-indigo-500 transition-colors"
-          title="TalentForge AI — Home"
+          className="flex h-10 w-10 items-center justify-center rounded-[5px] bg-[#3ddc84] text-[#06120b] font-black text-sm transition-colors hover:brightness-110"
+          title="DataAxle TalentIQ — Home"
         >
-          TF
+          TIQ
         </button>
 
         {/* Divider */}
@@ -49,11 +52,11 @@ export default function LeftSidebarRail({ activeView, setActiveView, roleMode, s
                 key={id}
                 onClick={() => setActiveView(id)}
                 title={label}
-                className={`relative group w-full flex flex-col items-center justify-center gap-1 rounded-xl py-2.5 px-1 transition-all ${
+                className={`relative group w-full flex flex-col items-center justify-center gap-1 rounded-[4px] py-2.5 px-1 transition-all ${
                   active
                     ? darkMode
-                      ? 'bg-indigo-600/20 text-indigo-400'
-                      : 'bg-indigo-50 text-indigo-700'
+                      ? 'bg-[#3ddc84]/10 text-[#3ddc84]'
+                      : 'bg-[#e6f7ee] text-[#0f7a41]'
                     : darkMode
                       ? 'text-slate-500 hover:bg-white/5 hover:text-slate-200'
                       : 'text-slate-400 hover:bg-slate-50 hover:text-slate-700'
@@ -61,12 +64,10 @@ export default function LeftSidebarRail({ activeView, setActiveView, roleMode, s
               >
                 {/* Active indicator */}
                 {active && (
-                  <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-indigo-600" />
+                  <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[2px] bg-[#3ddc84]" />
                 )}
-                <Icon className={`h-[18px] w-[18px] ${active ? (darkMode ? 'text-indigo-400' : 'text-indigo-600') : ''}`} />
-                <span className={`text-[9px] font-bold tracking-tight leading-none ${
-                  active ? (darkMode ? 'text-indigo-400' : 'text-indigo-700') : ''
-                }`}>
+                <Icon className="h-[18px] w-[18px]" />
+                <span className="text-[9px] font-bold tracking-tight leading-none">
                   {label}
                 </span>
               </button>
@@ -85,8 +86,10 @@ export default function LeftSidebarRail({ activeView, setActiveView, roleMode, s
             setActiveView(next === 'applicant' ? 'mercor' : 'recruiter')
           }}
           title={`Switch to ${isApplicant ? 'Recruiter Studio' : 'Applicant Portal'}`}
-          className={`flex h-9 w-9 items-center justify-center rounded-xl text-[10px] font-black text-white transition-all shadow-sm ${
-            isApplicant ? 'bg-indigo-600 hover:bg-indigo-500' : 'bg-purple-600 hover:bg-purple-500'
+          className={`flex h-9 w-9 items-center justify-center rounded-[4px] border text-[10px] font-black transition-all ${
+            darkMode
+              ? 'border-[#2e3740] bg-[#161b20] text-slate-200 hover:border-[#3ddc84] hover:text-[#3ddc84]'
+              : 'border-[#d3d9de] bg-white text-slate-700 hover:border-[#17a558] hover:text-[#0f7a41]'
           }`}
         >
           {isApplicant ? 'JC' : 'RS'}

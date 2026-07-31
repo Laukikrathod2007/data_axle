@@ -1,0 +1,446 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   TalentIQ Console — design layer for Modules 9-12
+   ───────────────────────────────────────────────────────────────────────
+   Intent: an instrument panel for a forensics product, not a dashboard
+   template. The rules that give it a point of view:
+
+     1. Colour is functional only. Green means verified, amber means review,
+        red means risk. Nothing is coloured for decoration, and there are no
+        decorative gradients anywhere.
+     2. Numbers are instrument readouts: monospace, tabular figures, so
+        columns of digits align and scan vertically.
+     3. Depth comes from hairline borders and layered surfaces, not from
+        drop shadows.
+     4. Labels are small, uppercase and widely tracked; values are large and
+        tightly tracked. The contrast between them carries the hierarchy.
+     5. Radii stay at 3-4px. Nothing is pill-shaped except status chips.
+
+   Keeps the hr- prefix so the module views need no class churn.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Light (default) ── */
+.hr-scope {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --surface-2: #fafbfc;
+  --surface-3: #f2f4f6;
+  --line: #e3e7ea;
+  --line-strong: #d3d9de;
+  --ink: #16202b;
+  --ink-2: #556575;
+  --ink-3: #8a97a3;
+  --accent: #17a558;
+  --accent-ink: #0f7a41;
+  --accent-wash: #e6f7ee;
+  --amber: #b45309;
+  --amber-wash: #fdf4e3;
+  --red: #c62828;
+  --red-wash: #fdeded;
+  --blue: #1667cc;
+  --blue-wash: #eaf2fd;
+  --grid: rgba(22, 32, 43, 0.035);
+  --focus: rgba(23, 165, 88, 0.28);
+
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 46px 46px, 46px 46px;
+  color: var(--ink);
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-feature-settings: 'cv05' 1, 'ss01' 1;
+  min-height: 100%;
+  padding-bottom: 8px;
+}
+
+/* ── Dark: the showpiece ── */
+.hr-scope.hr-dark {
+  --bg: #0a0c0e;
+  --surface: #12161a;
+  --surface-2: #161b20;
+  --surface-3: #1b2127;
+  --line: #232a31;
+  --line-strong: #2e3740;
+  --ink: #e8edf2;
+  --ink-2: #93a1ae;
+  --ink-3: #626f7b;
+  --accent: #3ddc84;
+  --accent-ink: #3ddc84;
+  --accent-wash: rgba(61, 220, 132, 0.1);
+  --amber: #f0b429;
+  --amber-wash: rgba(240, 180, 41, 0.11);
+  --red: #ff5c5c;
+  --red-wash: rgba(255, 92, 92, 0.11);
+  --blue: #4c9aff;
+  --blue-wash: rgba(76, 154, 255, 0.11);
+  --grid: rgba(255, 255, 255, 0.022);
+  --focus: rgba(61, 220, 132, 0.3);
+
+  background-image:
+    radial-gradient(900px 460px at 12% -8%, rgba(61, 220, 132, 0.055), transparent 70%),
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: auto, 46px 46px, 46px 46px;
+}
+
+.hr-scope ::selection { background: var(--accent); color: #06120b; }
+
+.hr-scope *:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+  border-radius: 3px;
+}
+
+/* ─────────────────────────────────────────────── typography ── */
+
+.hr-display {
+  font-size: 25px;
+  font-weight: 650;
+  letter-spacing: -0.021em;
+  line-height: 1.14;
+  color: var(--ink);
+}
+
+.hr-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.008em;
+  color: var(--ink);
+}
+
+.hr-sub {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.hr-eyebrow {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.135em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.hr-mono {
+  font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+}
+
+/* Every metric in the app reads as an instrument value. */
+.hr-num {
+  font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+/* ──────────────────────────────────────────────────── surfaces ── */
+
+.hr-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  position: relative;
+}
+
+.hr-scope.hr-dark .hr-card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.028);
+}
+
+.hr-card-pad { padding: 18px 20px; }
+
+.hr-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  border-radius: 4px 4px 0 0;
+}
+
+.hr-divider { height: 1px; background: var(--line); }
+
+/* Left accent rail for callouts — replaces the usual tinted box. */
+.hr-rail { border-left: 2px solid var(--line-strong); }
+.hr-rail-accent { border-left-color: var(--accent); }
+.hr-rail-amber { border-left-color: var(--amber); }
+.hr-rail-red { border-left-color: var(--red); }
+.hr-rail-blue { border-left-color: var(--blue); }
+
+/* ───────────────────────────────────────────────────── buttons ── */
+
+.hr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 3px;
+  padding: 8px 15px;
+  font-size: 12.5px;
+  font-weight: 550;
+  letter-spacing: -0.004em;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease, color .14s ease, transform .08s ease;
+  white-space: nowrap;
+}
+.hr-btn:active:not(:disabled) { transform: translateY(0.5px); }
+
+.hr-btn-primary {
+  background: var(--accent);
+  color: #06120b;
+  font-weight: 600;
+}
+.hr-btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+
+.hr-btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.hr-btn-ghost:hover:not(:disabled) { background: var(--surface-3); border-color: var(--ink-3); }
+
+.hr-btn-sm { padding: 5px 11px; font-size: 11.5px; }
+.hr-btn:disabled { opacity: .42; cursor: not-allowed; }
+
+/* ────────────────────────────────────────────────────── inputs ── */
+
+.hr-input, .hr-select, .hr-textarea {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  font-family: inherit;
+  color: var(--ink);
+  outline: none;
+  transition: border-color .14s ease, box-shadow .14s ease, background .14s ease;
+}
+.hr-input::placeholder, .hr-textarea::placeholder { color: var(--ink-3); }
+.hr-input:focus, .hr-select:focus, .hr-textarea:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.hr-select { cursor: pointer; }
+.hr-textarea { resize: vertical; line-height: 1.55; }
+
+.hr-label {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-bottom: 5px;
+}
+
+.hr-scope input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px; }
+.hr-scope input[type="file"] { padding: 6px 8px; font-size: 11.5px; cursor: pointer; }
+
+/* ──────────────────────────────────────────────────────── tabs ── */
+
+.hr-tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.hr-tabs::-webkit-scrollbar { display: none; }
+
+.hr-tab {
+  position: relative;
+  padding: 9px 14px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-3);
+  background: none;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color .14s ease;
+}
+.hr-tab:hover { color: var(--ink-2); }
+.hr-tab-active { color: var(--ink); font-weight: 600; }
+.hr-tab-active::after {
+  content: '';
+  position: absolute;
+  left: 10px; right: 10px; bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+}
+
+/* ───────────────────────────────────────────────── status chips ── */
+
+.hr-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 2px 9px 2px 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.012em;
+  border: 1px solid;
+  white-space: nowrap;
+}
+.hr-badge-green { background: var(--accent-wash); color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 34%, transparent); }
+.hr-badge-amber { background: var(--amber-wash); color: var(--amber);      border-color: color-mix(in srgb, var(--amber) 34%, transparent); }
+.hr-badge-red   { background: var(--red-wash);   color: var(--red);        border-color: color-mix(in srgb, var(--red) 34%, transparent); }
+.hr-badge-blue  { background: var(--blue-wash);  color: var(--blue);       border-color: color-mix(in srgb, var(--blue) 34%, transparent); }
+.hr-badge-grey  { background: var(--surface-3);  color: var(--ink-2);      border-color: var(--line-strong); }
+
+/* Glowing status dot — reads as a live indicator. */
+.hr-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent);
+}
+
+/* ─────────────────────────────────────────────────────── table ── */
+
+.hr-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+
+.hr-table th {
+  text-align: left;
+  padding: 8px 14px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.hr-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  vertical-align: top;
+}
+
+.hr-table tbody tr { transition: background .12s ease; }
+.hr-table tbody tr:hover { background: var(--surface-2); }
+/* Accent edge on hover instead of a heavy highlight. */
+.hr-table tbody tr:hover td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+.hr-table tbody tr:last-child td { border-bottom: none; }
+
+.hr-table-wrap { max-height: 560px; overflow: auto; }
+
+/* ──────────────────────────────────────────────── metric tiles ── */
+
+.hr-stat {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 15px 17px 16px;
+  position: relative;
+  overflow: hidden;
+}
+.hr-scope.hr-dark .hr-stat { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.028); }
+
+.hr-stat-value {
+  font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 27px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.hr-stat-unit {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--ink-3);
+  margin-left: 1px;
+}
+
+/* ─────────────────────────────────────────────────────── meter ── */
+
+.hr-meter {
+  height: 4px;
+  background: var(--surface-3);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.hr-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  transition: width .5s cubic-bezier(.22, .68, .32, 1);
+}
+
+/* Segmented meter: reads like a level gauge rather than a progress bar. */
+.hr-segments { display: flex; gap: 2px; }
+.hr-segments > i {
+  flex: 1;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--surface-3);
+  transition: background .3s ease;
+}
+
+/* Funnel step bar */
+.hr-funnel-bar {
+  height: 26px;
+  border-radius: 2px;
+  min-width: 2px;
+  background: var(--accent);
+  opacity: .82;
+  transition: width .5s cubic-bezier(.22, .68, .32, 1);
+}
+.hr-funnel-bar:hover { opacity: 1; }
+
+/* Inline sparkline bars used inside table cells */
+.hr-spark { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 16px; }
+.hr-spark > i {
+  width: 3px;
+  border-radius: 1px;
+  background: var(--ink-3);
+  min-height: 2px;
+}
+.hr-spark > i.on { background: var(--accent); }
+
+/* ──────────────────────────────────────────────── page furniture ── */
+
+.hr-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+/* Thin key/value list used in detail panels */
+.hr-kv { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 5px 0; }
+.hr-kv + .hr-kv { border-top: 1px dashed var(--line); }
+.hr-kv-key { font-size: 11.5px; color: var(--ink-2); }
+.hr-kv-val { font-size: 12.5px; font-weight: 550; color: var(--ink); }
+
+.hr-scope ::-webkit-scrollbar { width: 9px; height: 9px; }
+.hr-scope ::-webkit-scrollbar-track { background: transparent; }
+.hr-scope ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 5px; }
+.hr-scope ::-webkit-scrollbar-thumb:hover { background: var(--ink-3); }
+
+@keyframes hr-fade-up {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.hr-enter { animation: hr-fade-up .22s cubic-bezier(.22, .68, .32, 1) both; }

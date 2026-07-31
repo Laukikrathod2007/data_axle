@@ -476,7 +476,7 @@ James Clear`,
           { id: 'resume', label: '1. Import & Edit Resume', icon: FileText },
           { id: 'portfolio', label: '2. Dynamic Portfolio Website', icon: Globe },
           { id: 'cover_letter', label: '3. Cover Letter Generator', icon: Mail },
-          { id: 'jd_optimizer', label: '4. Company JD Optimizer', icon: Wand2 },
+          { id: 'jd_optimizer', label: '4. Company-Specific Resume Optimization', icon: Wand2 },
         ].map(tab => {
           const Icon = tab.icon
           const active = activeTab === tab.id
@@ -524,7 +524,6 @@ James Clear`,
                 <span className={`text-xs font-extrabold uppercase tracking-wider ${textMuted} flex items-center gap-1.5`}>
                   <Sparkles className="h-3.5 w-3.5 text-indigo-500" /> AI Bullet Enhancement Style
                 </span>
-                <span className="text-[10px] text-indigo-600 font-bold">Rezi AI Style Prompting</span>
               </div>
 
               <div className="flex flex-wrap gap-1.5 pt-1">
@@ -1230,7 +1229,7 @@ James Clear`,
             <div className="flex items-center justify-between">
               <div>
                 <h2 className={`text-base font-black flex items-center gap-2 ${textTitle}`}>
-                  <Wand2 className="h-5 w-5 text-indigo-500" /> Target Job Description Optimization Engine
+                  <Wand2 className="h-5 w-5 text-indigo-500" /> Company-Specific Resume Optimization
                 </h2>
                 <p className={`text-xs ${textMuted} mt-0.5`}>
                   Uses HNSW embedding similarity (`pgvector`) to reorder and tailor resume bullet points specifically for a target JD.

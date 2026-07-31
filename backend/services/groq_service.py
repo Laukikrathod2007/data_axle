@@ -1,6 +1,5 @@
 import json
 import logging
-from groq import Groq
 from backend.config import settings
 
 logger = logging.getLogger(__name__)
@@ -11,9 +10,15 @@ class GroqService:
         self.client = None
         if not self.is_fallback:
             try:
-                self.client = Groq(api_key=settings.GROQ_API_KEY)
+                import httpx
+                from groq import Groq
+                # Fix: pass a clean httpx client without proxy env-var injection
+                # that causes "unexpected keyword argument 'proxies'" in newer httpx
+                http_client = httpx.Client(timeout=30.0)
+                self.client = Groq(api_key=settings.GROQ_API_KEY, http_client=http_client)
+                logger.info("Groq client initialised successfully.")
             except Exception as e:
-                logger.warning(f"Failed to initialize Groq client: {e}")
+                logger.warning(f"Failed to initialize Groq client: {e}. Falling back to heuristic mode.")
                 self.is_fallback = True
 
     def get_structured_completion(self, system_prompt: str, user_prompt: str, fallback_response: dict) -> dict:

@@ -7,8 +7,8 @@ router = APIRouter(prefix="/api/jd", tags=["JD Optimizer"])
 
 @router.post("/analyze", response_model=JdAnalyzeResponse)
 async def api_analyze_jd(req: JdAnalyzeRequest):
-    skills = [s["name"] for s in SAMPLE_PROFILE.get("skills", [])]
-    return analyze_jd(req.job_description, skills)
+    # Pass full profile data for proper matching, not just skill names
+    return analyze_jd(req.job_description, SAMPLE_PROFILE)
 
 @router.post("/optimize-resume", response_model=JdOptimizeResponse)
 async def api_optimize_resume(req: JdOptimizeRequest):

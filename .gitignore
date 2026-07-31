@@ -30,3 +30,10 @@ dist-ssr
 .env
 .env.local
 .env.production
+
+# Python Cache Exclusions
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/

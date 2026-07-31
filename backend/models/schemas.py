@@ -78,6 +78,7 @@ class JdAnalyzeResponse(BaseModel):
     requirements: List[Requirement]
     match_score: int
     gaps: List[Gap]
+    optimized_summary: str = ""
 
 class JdOptimizeRequest(BaseModel):
     job_description: str

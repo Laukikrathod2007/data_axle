@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import {
   FileText, Sparkles, CheckCircle2, AlertTriangle, Download, Share2,
   Copy, RefreshCw, Upload, Plus, Trash2, ChevronDown, ChevronRight,
   Eye, Wand2, ShieldCheck, Github, Linkedin, ExternalLink, Code2,
-  Award, QrCode, FileCheck, Layers, ArrowRight, Zap, Check, X,
+  Award, FileCheck, Layers, ArrowRight, Zap, Check, X,
   Briefcase, GraduationCap, Globe, Mail, Phone, MapPin, User, FileEdit,
-  History, Sliders, Star
+  History, Sliders, Star, Save
 } from 'lucide-react'
 import {
   RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
@@ -181,16 +181,22 @@ export default function ResumeBuilder({ darkMode }) {
   const [insightsDrawerOpen, setInsightsDrawerOpen] = useState(false)
   const [versionDrawerOpen, setVersionDrawerOpen] = useState(false)
   const [selectedPromptStyle, setSelectedPromptStyle] = useState('ats')
-  const [selectedTemplate, setSelectedTemplate] = useState('classic')
 
-  // Version History List
+  // File upload ref
+  const fileInputRef = useRef(null)
+
+  // Version History — stores snapshots of the profile
   const [versions, setVersions] = useState([
-    { id: 'v1', name: 'Version 1 — Master Resume', role: 'Full Stack Engineer', score: '95/100', status: 'Very Strong', date: 'Today, 02:15 PM' },
-    { id: 'v2', name: 'Version 2 — AI Engineering Focus', role: 'AI / LLM Engineer', score: '92/100', status: 'Very Strong', date: 'Yesterday' },
-    { id: 'v3', name: 'Version 3 — Frontend React Focus', role: 'Senior React Developer', score: '88/100', status: 'Strong', date: '3 days ago' }
+    {
+      id: 'v1',
+      name: 'Version 1 — Master Resume',
+      role: 'Full Stack Engineer',
+      score: '95/100',
+      status: 'Very Strong',
+      date: 'Initial',
+      snapshot: JSON.parse(JSON.stringify(DEFAULT_PROFILE))
+    }
   ])
-
-  const [diffCompareVersion, setDiffCompareVersion] = useState(null)
 
   // Cover Letter & JD Optimizer States
   const [clJobDescription, setClJobDescription] = useState(SAMPLE_JD)
@@ -207,12 +213,199 @@ export default function ResumeBuilder({ darkMode }) {
     setTimeout(() => setToastMessage(null), 3000)
   }
 
+  // ──────────────────── Download Resume as PDF ────────────────────
+  const handleDownloadPDF = () => {
+    const printContent = document.getElementById('resume-print-content');
+    if (!printContent) return;
+
+    const printWindow = window.open('', '_blank', 'width=800,height=900');
+    if (!printWindow) {
+      showToast("⚠️ Pop-up blocked! Please allow pop-ups to print/download PDF.");
+      return;
+    }
+    
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>${profile.name} - Resume</title>
+          <script src="https://cdn.tailwindcss.com"></script>
+          <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap" rel="stylesheet">
+          <style>
+            body {
+              font-family: 'Inter', sans-serif;
+              padding: 40px;
+            }
+            @media print {
+              body {
+                padding: 0;
+              }
+              @page {
+                size: A4;
+                margin: 20mm;
+              }
+            }
+          </style>
+        </head>
+        <body class="bg-white text-slate-900">
+          <div class="max-w-[750px] mx-auto space-y-4">
+            ${printContent.innerHTML}
+          </div>
+          <script>
+            // Let Tailwind style compile, then trigger print
+            setTimeout(() => {
+              window.print();
+              window.close();
+            }, 600);
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+  }
+
   const handleCopyToClipboard = (text, label = "Copied to clipboard!") => {
     navigator.clipboard.writeText(text)
     showToast(label)
   }
 
-  // AI Enhance API call with specific tone
+  // ──────────────────── Create Resume from profile ────────────────────
+  const handleCreateResume = () => {
+    // Reset to default profile and open all editor sections
+    setProfile(JSON.parse(JSON.stringify(DEFAULT_PROFILE)))
+    setOpenSections({
+      personal: true,
+      summary: true,
+      experience: true,
+      projects: true,
+      skills: true,
+      education: true
+    })
+    setActiveTab('resume')
+    showToast("New resume created from Master Identity profile!")
+  }
+
+  // ──────────────────── Import Resume (PDF/TXT upload) ────────────────────
+  const handleImportResume = () => {
+    // Trigger the hidden file input
+    if (fileInputRef.current) {
+      fileInputRef.current.click()
+    }
+  }
+
+  const handleFileSelected = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setLoading(true)
+    setAiActionMessage(`Parsing "${file.name}" with Groq AI...`)
+
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+
+      const res = await fetch('http://localhost:8000/api/resume/parse-pdf', {
+        method: 'POST',
+        body: formData
+      })
+
+      if (res.ok) {
+        const data = await res.json()
+        if (data.success && data.profile) {
+          const parsed = data.profile
+          // Merge parsed data into profile, preserving structure
+          setProfile(prev => ({
+            ...prev,
+            name: parsed.name || prev.name,
+            title: parsed.title || prev.title,
+            email: parsed.email || prev.email,
+            phone: parsed.phone || prev.phone,
+            location: parsed.location || prev.location,
+            summary: parsed.summary || prev.summary,
+            skills: (parsed.skills && parsed.skills.length > 0)
+              ? parsed.skills.map((s, i) => ({
+                  name: s.name || s,
+                  level: s.level || 70,
+                  status: s.status || 'suggested'
+                }))
+              : prev.skills,
+            experience: (parsed.experience && parsed.experience.length > 0)
+              ? parsed.experience.map((exp, i) => ({
+                  id: exp.id || `imp_exp_${i}`,
+                  company: exp.company || '',
+                  role: exp.role || '',
+                  startDate: exp.startDate || exp.start_date || '',
+                  endDate: exp.endDate || exp.end_date || '',
+                  techStack: exp.techStack || exp.tech_stack || '',
+                  highlights: exp.highlights || []
+                }))
+              : prev.experience,
+            projects: (parsed.projects && parsed.projects.length > 0)
+              ? parsed.projects.map((p, i) => ({
+                  id: p.id || `imp_proj_${i}`,
+                  name: p.name || '',
+                  description: p.description || '',
+                  tech: p.tech || [],
+                  stars: p.stars || 0,
+                  impact: p.impact || ''
+                }))
+              : prev.projects,
+            education: (parsed.education && parsed.education.length > 0)
+              ? parsed.education
+              : prev.education,
+            certifications: (parsed.certifications && parsed.certifications.length > 0)
+              ? parsed.certifications
+              : prev.certifications
+          }))
+          setOpenSections({
+            personal: true, summary: true, experience: true,
+            projects: true, skills: true, education: true
+          })
+          setActiveTab('resume')
+          showToast(`✅ Resume imported from "${file.name}"!`)
+        } else {
+          showToast(`⚠️ ${data.error || 'Could not parse file'}`)
+        }
+      } else {
+        showToast('⚠️ Upload failed — check backend connection')
+      }
+    } catch (err) {
+      showToast('⚠️ Upload error — is the backend running?')
+    } finally {
+      setLoading(false)
+      setAiActionMessage('')
+      // Reset file input so same file can be re-selected
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+  }
+
+  // ──────────────────── Save Version Snapshot ────────────────────
+  const handleSaveVersion = (label = null) => {
+    const versionNum = versions.length + 1
+    const newVersion = {
+      id: `v${Date.now()}`,
+      name: label || `Version ${versionNum} — ${profile.title}`,
+      role: profile.title,
+      score: '—',
+      status: 'Saved',
+      date: new Date().toLocaleString(),
+      snapshot: JSON.parse(JSON.stringify(profile))
+    }
+    setVersions(prev => [newVersion, ...prev])
+    showToast(`✅ Version "${newVersion.name}" saved!`)
+  }
+
+  // ──────────────────── Load Version ────────────────────
+  const handleLoadVersion = (ver) => {
+    if (ver.snapshot) {
+      setProfile(JSON.parse(JSON.stringify(ver.snapshot)))
+      setVersionDrawerOpen(false)
+      showToast(`✅ Loaded: ${ver.name}`)
+    } else {
+      showToast('⚠️ No snapshot data for this version')
+    }
+  }
+
+  // ──────────────────── AI Enhance API call ────────────────────
   const handleEnhanceText = async (targetType, expIdx = null, bulletIdx = null) => {
     setLoading(true)
     const promptObj = AI_ENHANCE_PROMPTS.find(p => p.id === selectedPromptStyle) || AI_ENHANCE_PROMPTS[0]
@@ -236,46 +429,34 @@ export default function ResumeBuilder({ darkMode }) {
 
       if (res.ok) {
         const data = await res.json()
+        const enhancedText = data.enhanced_text || targetText
         if (targetType === 'summary') {
-          setProfile({ ...profile, summary: data.enhanced_text })
+          setProfile(prev => ({ ...prev, summary: enhancedText }))
         } else if (targetType === 'bullet') {
-          const updatedExp = [...profile.experience]
-          updatedExp[expIdx].highlights[bulletIdx] = data.enhanced_text
-          setProfile({ ...profile, experience: updatedExp })
+          setProfile(prev => {
+            const updatedExp = [...prev.experience]
+            updatedExp[expIdx] = { ...updatedExp[expIdx], highlights: [...updatedExp[expIdx].highlights] }
+            updatedExp[expIdx].highlights[bulletIdx] = enhancedText
+            return { ...prev, experience: updatedExp }
+          })
         }
         showToast(`${promptObj.label} applied!`)
       } else {
         throw new Error('API request failed')
       }
     } catch (err) {
-      setTimeout(() => {
-        if (targetType === 'summary') {
-          setProfile({
-            ...profile,
-            summary: "High-impact Senior Full-Stack & AI Engineer with 3+ years driving high-concurrency web architecture. Specialized in React 19, TypeScript, Python FastAPI, and pgvector HNSW vector search. Proven track record of delivering evidence-backed software scaling to 100K+ daily active users."
-          })
-        } else if (targetType === 'bullet' && expIdx !== null && bulletIdx !== null) {
-          const updatedExp = [...profile.experience]
-          const currentBullet = updatedExp[expIdx].highlights[bulletIdx]
-          if (currentBullet.toLowerCase().includes("built") || currentBullet.toLowerCase().includes("architected")) {
-            updatedExp[expIdx].highlights[bulletIdx] = "Architected scalable candidate evaluation platform using React 19, TypeScript, and FastAPI, boosting system throughput by 45% for 50K+ DAU."
-          } else {
-            updatedExp[expIdx].highlights[bulletIdx] = `${currentBullet} (Optimized for ${selectedPromptStyle.toUpperCase()} performance)`
-          }
-          setProfile({ ...profile, experience: updatedExp })
-        }
-        showToast(`✨ ${promptObj.label} applied!`)
-      }, 500)
+      // Client-side fallback: just show a toast, don't modify the text with tags
+      showToast(`⚠️ AI service unavailable — try again or check backend`)
     } finally {
       setLoading(false)
       setAiActionMessage('')
     }
   }
 
-  // Generate Cover Letter
+  // ──────────────────── Generate Cover Letter ────────────────────
   const handleGenerateCoverLetter = async () => {
     setLoading(true)
-    setAiActionMessage('Groq Agent drafting personalized cover letter referencing verified profile facts...')
+    setAiActionMessage('Groq Agent drafting personalized cover letter...')
 
     try {
       const res = await fetch('http://localhost:8000/api/cover-letter/generate', {
@@ -286,52 +467,33 @@ export default function ResumeBuilder({ darkMode }) {
           role_title: clRoleTitle,
           job_description: clJobDescription,
           tone: clTone,
-          highlight_points: ["DataAxle TalentIQ", "React 19 & FastAPI", "pgvector HNSW"]
+          highlight_points: [
+            profile.projects?.[0]?.name || "Key Project",
+            profile.skills?.slice(0, 3).map(s => s.name).join(', ') || "Core Skills",
+            profile.experience?.[0]?.company || "Work Experience"
+          ]
         })
       })
 
       if (res.ok) {
         const data = await res.json()
         setGeneratedCoverLetter(data)
-        showToast('Cover letter generated!')
+        showToast('✅ Cover letter generated!')
       } else {
         throw new Error('API failed')
       }
     } catch (err) {
-      setTimeout(() => {
-        setGeneratedCoverLetter({
-          cover_letter_text: `Dear Hiring Manager at ${clCompanyName},
-
-I am writing to express my strong interest in the ${clRoleTitle} position. With over 3 years of hands-on experience designing high-throughput web applications and AI pipeline infrastructures, I am confident in my ability to immediately impact your engineering team.
-
-In my recent project, DataAxle TalentIQ, I architected a unified talent intelligence ecosystem utilizing React 19, FastAPI, and pgvector HNSW indexing. This platform processes complex developer identities, fusing GitHub activity, code execution sandboxes, and multimodal presentation analysis.
-
-At TechCorp AI, I led the migration to an HNSW vector database architecture, reducing candidate query latency by 64% across 100K+ embeddings. My deep familiarity with TypeScript, Python, and Docker directly aligns with your tech stack requirements.
-
-I am eager to bring my evidence-backed development approach to ${clCompanyName}. Thank you for your time and consideration.
-
-Sincerely,
-James Clear`,
-          profile_references: [
-            { text_snippet: "DataAxle TalentIQ", source_type: "Project", source_detail: "GitHub Repo (142 stars)" },
-            { text_snippet: "pgvector HNSW indexing", source_type: "Skill", source_detail: "Verified via GitHub code" },
-            { text_snippet: "TechCorp AI vector search latency", source_type: "Experience", source_detail: "Verified work history" }
-          ],
-          word_count: 240,
-          tone_used: clTone
-        })
-        showToast('Cover Letter generated!')
-      }, 600)
+      showToast('⚠️ Cover letter generation failed — check backend')
     } finally {
       setLoading(false)
       setAiActionMessage('')
     }
   }
 
-  // Analyze JD & Optimize Resume
+  // ──────────────────── Analyze JD & Optimize Resume ────────────────────
   const handleAnalyzeJD = async () => {
     setLoading(true)
-    setAiActionMessage('Extracting JD requirements and computing HNSW vector embedding similarity...')
+    setAiActionMessage('Analyzing JD requirements and matching against your profile...')
 
     try {
       const res = await fetch('http://localhost:8000/api/jd/analyze', {
@@ -343,33 +505,38 @@ James Clear`,
       if (res.ok) {
         const data = await res.json()
         setJdAnalysisResult(data)
-        showToast('JD Analysis complete!')
+        showToast('✅ JD Analysis complete!')
       } else {
         throw new Error('API error')
       }
     } catch (err) {
-      setTimeout(() => {
-        setJdAnalysisResult({
-          match_score: 92,
-          requirements: [
-            { skill: "React & TypeScript", importance: "Required", match_status: "found", evidence: "Verified 92% skill in profile + 2 active projects" },
-            { skill: "FastAPI & Python", importance: "Required", match_status: "found", evidence: "Verified 90% score + SmartStudy AI repo" },
-            { skill: "pgvector & HNSW Search", importance: "Required", match_status: "found", evidence: "Verified in DataAxle TalentIQ project" },
-            { skill: "Docker & CI/CD", importance: "Required", match_status: "partial", evidence: "Listed in experience, no verified assessment" },
-            { skill: "AWS Cloud Infrastructure", importance: "Preferred", match_status: "found", evidence: "AWS Solutions Architect Certificate" },
-            { skill: "Kubernetes", importance: "Preferred", match_status: "missing", evidence: "Not found in profile" }
-          ],
-          gaps: [
-            { skill: "Kubernetes", suggestion: "Consider listing related container experience or completing a quick assessment." }
-          ],
-          optimized_summary: "Results-oriented Senior Full-Stack AI Engineer with 3+ years building high-concurrency systems using React 19, TypeScript, FastAPI, and pgvector vector search. Proven track record deploying AI talent intelligence platforms and automating CI/CD pipelines."
-        })
-        showToast('JD Optimization complete!')
-      }, 600)
+      showToast('⚠️ JD Analysis failed — check backend')
     } finally {
       setLoading(false)
       setAiActionMessage('')
     }
+  }
+
+  // ──────────────────── Apply JD Optimization to Resume ────────────────────
+  const handleApplyOptimization = () => {
+    if (jdAnalysisResult?.optimized_summary) {
+      // Save current version before applying
+      handleSaveVersion('Pre-Optimization Backup')
+      // Apply the optimized summary
+      setProfile(prev => ({ ...prev, summary: jdAnalysisResult.optimized_summary }))
+      setActiveTab('resume')
+      showToast('✅ JD-optimized summary applied to your resume!')
+    } else {
+      showToast('⚠️ No optimization data to apply')
+    }
+  }
+
+  // ──────────────────── Share Portfolio URL ────────────────────
+  const handleSharePortfolio = () => {
+    // Generate the direct rendered HTML preview URL from local backend
+    const portfolioUrl = `http://localhost:8000/api/portfolio/${profile.id || 'usr_jc_001'}/view`
+    navigator.clipboard.writeText(portfolioUrl)
+    showToast('✅ Portfolio URL copied! Paste in your browser to view the live website.')
   }
 
   // Clean, actionable ATS Insights
@@ -405,6 +572,15 @@ James Clear`,
   return (
     <div className="view-enter space-y-6 pb-12">
 
+      {/* Hidden File Input for Import Resume */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pdf,.txt,.doc,.docx"
+        className="hidden"
+        onChange={handleFileSelected}
+      />
+
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-16 right-8 z-50 flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-2xl animate-bounce">
@@ -431,17 +607,14 @@ James Clear`,
           {/* Action CTAs */}
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
-              onClick={() => {
-                setActiveTab('resume')
-                showToast("Started new resume build from profile!")
-              }}
+              onClick={handleCreateResume}
               className="btn-indigo px-5 py-2.5 text-xs font-extrabold flex items-center gap-2"
             >
               <Plus className="h-4 w-4" /> Create Resume
             </button>
 
             <button
-              onClick={() => showToast("Upload PDF resume to parse with AI...")}
+              onClick={handleImportResume}
               className="btn-solid-white px-4 py-2.5 text-xs font-extrabold flex items-center gap-2"
             >
               <Upload className="h-4 w-4" /> Import Resume
@@ -524,6 +697,12 @@ James Clear`,
                 <span className={`text-xs font-extrabold uppercase tracking-wider ${textMuted} flex items-center gap-1.5`}>
                   <Sparkles className="h-3.5 w-3.5 text-indigo-500" /> AI Bullet Enhancement Style
                 </span>
+                <button
+                  onClick={() => handleSaveVersion()}
+                  className="btn-slate px-3 py-1 text-[10px] font-bold flex items-center gap-1"
+                >
+                  <Save className="h-3 w-3" /> Save Version
+                </button>
               </div>
 
               <div className="flex flex-wrap gap-1.5 pt-1">
@@ -680,7 +859,7 @@ James Clear`,
                               value={exp.company}
                               onChange={e => {
                                 const u = [...profile.experience]
-                                u[expIdx].company = e.target.value
+                                u[expIdx] = { ...u[expIdx], company: e.target.value }
                                 setProfile({ ...profile, experience: u })
                               }}
                               className="input-light dark:input-dark text-xs"
@@ -693,7 +872,7 @@ James Clear`,
                               value={exp.role}
                               onChange={e => {
                                 const u = [...profile.experience]
-                                u[expIdx].role = e.target.value
+                                u[expIdx] = { ...u[expIdx], role: e.target.value }
                                 setProfile({ ...profile, experience: u })
                               }}
                               className="input-light dark:input-dark text-xs"
@@ -710,8 +889,7 @@ James Clear`,
                               onChange={e => {
                                 const u = [...profile.experience]
                                 const parts = e.target.value.split('-')
-                                u[expIdx].startDate = parts[0] ? parts[0].trim() : ''
-                                u[expIdx].endDate = parts[1] ? parts[1].trim() : ''
+                                u[expIdx] = { ...u[expIdx], startDate: parts[0] ? parts[0].trim() : '', endDate: parts[1] ? parts[1].trim() : '' }
                                 setProfile({ ...profile, experience: u })
                               }}
                               className="input-light dark:input-dark text-xs"
@@ -724,7 +902,7 @@ James Clear`,
                               value={exp.techStack}
                               onChange={e => {
                                 const u = [...profile.experience]
-                                u[expIdx].techStack = e.target.value
+                                u[expIdx] = { ...u[expIdx], techStack: e.target.value }
                                 setProfile({ ...profile, experience: u })
                               }}
                               className="input-light dark:input-dark text-xs"
@@ -739,7 +917,7 @@ James Clear`,
                             <button
                               onClick={() => {
                                 const u = [...profile.experience]
-                                u[expIdx].highlights.push("Built new features improving overall performance.")
+                                u[expIdx] = { ...u[expIdx], highlights: [...u[expIdx].highlights, "Built new features improving overall performance."] }
                                 setProfile({ ...profile, experience: u })
                               }}
                               className="text-indigo-600 font-bold hover:underline flex items-center gap-1"
@@ -757,6 +935,7 @@ James Clear`,
                                   value={bullet}
                                   onChange={e => {
                                     const u = [...profile.experience]
+                                    u[expIdx] = { ...u[expIdx], highlights: [...u[expIdx].highlights] }
                                     u[expIdx].highlights[bIdx] = e.target.value
                                     setProfile({ ...profile, experience: u })
                                   }}
@@ -897,11 +1076,11 @@ James Clear`,
             <div className="rounded-2xl border border-slate-300 bg-white text-slate-900 p-6 shadow-2xl space-y-4 font-sans max-h-[820px] overflow-y-auto">
               <div className="flex items-center justify-between pb-3 border-b border-slate-200">
                 <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-500 flex items-center gap-1">
-                  <Eye className="h-3.5 w-3.5 text-indigo-600" /> ATS Preview ({selectedTemplate})
+                  <Eye className="h-3.5 w-3.5 text-indigo-600" /> ATS Preview
                 </span>
                 
                 <button
-                  onClick={() => showToast("Exporting ATS PDF document...")}
+                  onClick={handleDownloadPDF}
                   className="btn-indigo px-3 py-1 text-[10px] font-extrabold flex items-center gap-1"
                 >
                   <Download className="h-3 w-3" /> Download PDF
@@ -909,7 +1088,7 @@ James Clear`,
               </div>
 
               {/* Clean Single-Column Resume Document Body */}
-              <div className="space-y-4 text-left">
+              <div id="resume-print-content" className="space-y-4 text-left">
                 {/* Header */}
                 <div className="text-center space-y-1 pb-3 border-b border-slate-200">
                   <h1 className="text-xl font-black tracking-tight text-slate-900">{profile.name}</h1>
@@ -1019,16 +1198,10 @@ James Clear`,
 
             <div className="flex flex-wrap items-center gap-2">
               <button
-                onClick={() => handleCopyToClipboard(profile.portfolio_url, "Portfolio URL copied!")}
+                onClick={handleSharePortfolio}
                 className="btn-indigo px-4 py-2 text-xs font-extrabold flex items-center gap-1.5"
               >
-                <Share2 className="h-3.5 w-3.5" /> Share Portfolio
-              </button>
-              <button
-                onClick={() => showToast("QR Code generated for James Clear Portfolio!")}
-                className="btn-solid-white px-4 py-2 text-xs font-extrabold flex items-center gap-1.5"
-              >
-                <QrCode className="h-3.5 w-3.5" /> View QR Code
+              <Share2 className="h-3.5 w-3.5" /> Share Portfolio URL
               </button>
             </div>
           </div>
@@ -1087,7 +1260,7 @@ James Clear`,
                       <div className="progress-bar-fill" style={{ width: `${s.level}%` }} />
                     </div>
                     <div className="text-[10px] text-slate-400 flex items-center gap-1 pt-1">
-                      <span>{s.status === 'verified' ? '🟢 Verified GitHub Code' : '🔵 Suggested Skill'}</span>
+                      <span>{s.status === 'verified' ? '🟢 Verified GitHub Code' : s.status === 'suggested' ? '🔵 Suggested Skill' : '⚪ Not Verified'}</span>
                     </div>
                   </div>
                 ))}
@@ -1193,17 +1366,19 @@ James Clear`,
                   {generatedCoverLetter.cover_letter_text}
                 </div>
 
-                <div className="p-4 rounded-xl border border-indigo-500/30 bg-indigo-500/10 space-y-2">
-                  <div className="text-[10px] font-black uppercase text-indigo-600">Verified Profile Facts Referenced in Letter:</div>
-                  <div className="space-y-1">
-                    {generatedCoverLetter.profile_references.map((ref, idx) => (
-                      <div key={idx} className={`flex items-center justify-between text-[11px] ${G ? 'text-indigo-200' : 'text-indigo-900'}`}>
-                        <span>📎 "{ref.text_snippet}"</span>
-                        <span className="font-bold text-indigo-600">{ref.source_type} ({ref.source_detail})</span>
-                      </div>
-                    ))}
+                {generatedCoverLetter.profile_references && generatedCoverLetter.profile_references.length > 0 && (
+                  <div className="p-4 rounded-xl border border-indigo-500/30 bg-indigo-500/10 space-y-2">
+                    <div className="text-[10px] font-black uppercase text-indigo-600">Verified Profile Facts Referenced in Letter:</div>
+                    <div className="space-y-1">
+                      {generatedCoverLetter.profile_references.map((ref, idx) => (
+                        <div key={idx} className={`flex items-center justify-between text-[11px] ${G ? 'text-indigo-200' : 'text-indigo-900'}`}>
+                          <span>📎 "{ref.text_snippet}"</span>
+                          <span className="font-bold text-indigo-600">{ref.source_type} ({ref.source_detail})</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             ) : (
               <div className={`p-12 rounded-2xl border text-center space-y-4 ${cardBg}`}>
@@ -1232,7 +1407,7 @@ James Clear`,
                   <Wand2 className="h-5 w-5 text-indigo-500" /> Company-Specific Resume Optimization
                 </h2>
                 <p className={`text-xs ${textMuted} mt-0.5`}>
-                  Uses HNSW embedding similarity (`pgvector`) to reorder and tailor resume bullet points specifically for a target JD.
+                  Paste a job description below to analyze skill gaps, get a tailored summary, and see before/after optimizations.
                 </p>
               </div>
 
@@ -1257,17 +1432,18 @@ James Clear`,
               disabled={loading}
               className="btn-indigo w-full py-3 text-xs font-black flex items-center justify-center gap-2"
             >
-              <Sparkles className="h-4 w-4" /> Analyze JD Requirements & Generate Before/After Diff
+              <Sparkles className="h-4 w-4" /> Analyze JD Requirements & Generate Optimization
             </button>
           </div>
 
           {jdAnalysisResult && (
             <div className="space-y-6 view-enter">
               
+              {/* Requirement Gap Analysis */}
               <div className={`p-6 rounded-2xl border space-y-4 ${cardBg}`}>
                 <div className="flex items-center justify-between">
                   <h3 className={`font-black text-sm flex items-center gap-2 ${textTitle}`}>
-                    <ShieldCheck className="h-4 w-4 text-emerald-500" /> Requirement Gap Analysis Heatmap
+                    <ShieldCheck className="h-4 w-4 text-emerald-500" /> Requirement Gap Analysis
                   </h3>
                   <span className="text-xs font-black text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
                     JD Match Score: {jdAnalysisResult.match_score}%
@@ -1275,35 +1451,59 @@ James Clear`,
                 </div>
 
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {jdAnalysisResult.requirements.map((req, idx) => (
-                    <div key={idx} className={`p-3.5 rounded-xl border ${innerCard} space-y-1.5 text-xs`}>
-                      <div className="flex items-center justify-between font-extrabold">
-                        <span className={textTitle}>{req.skill}</span>
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                          req.match_status === 'found' ? 'bg-emerald-100 text-emerald-800' : req.match_status === 'partial' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'
-                        }`}>
-                          {req.match_status.toUpperCase()}
-                        </span>
+                  {(jdAnalysisResult.requirements || []).map((req, idx) => {
+                    const statusColor = req.match_status === 'found'
+                      ? { bg: 'bg-emerald-100 text-emerald-800', bar: 'bg-emerald-500', barBg: 'bg-emerald-100' }
+                      : req.match_status === 'partial'
+                        ? { bg: 'bg-amber-100 text-amber-800', bar: 'bg-amber-500', barBg: 'bg-amber-100' }
+                        : { bg: 'bg-rose-100 text-rose-800', bar: 'bg-rose-500', barBg: 'bg-rose-100' }
+                    const matchPercent = req.match_status === 'found' ? 100 : req.match_status === 'partial' ? 50 : 0
+                    
+                    return (
+                      <div key={idx} className={`p-3.5 rounded-xl border ${innerCard} space-y-2 text-xs`}>
+                        <div className="flex items-center justify-between font-extrabold">
+                          <span className={textTitle}>{req.skill}</span>
+                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${statusColor.bg}`}>
+                            {(req.match_status || 'unknown').toUpperCase()}
+                          </span>
+                        </div>
+                        {/* Visual heatmap bar */}
+                        <div className={`h-2 rounded-full ${statusColor.barBg} overflow-hidden`}>
+                          <div className={`h-full rounded-full ${statusColor.bar} transition-all`} style={{ width: `${matchPercent}%` }} />
+                        </div>
+                        <p className={`text-[10px] ${textSub} leading-normal`}>{req.evidence}</p>
+                        <div className={`text-[10px] font-semibold ${textMuted}`}>
+                          Importance: {req.importance}
+                        </div>
                       </div>
-                      <p className={`text-[10px] ${textSub} leading-normal`}>{req.evidence}</p>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
+
+                {/* Gaps & Suggestions */}
+                {jdAnalysisResult.gaps && jdAnalysisResult.gaps.length > 0 && (
+                  <div className="space-y-2 pt-3">
+                    <div className="text-xs font-black uppercase text-amber-600 flex items-center gap-1">
+                      <AlertTriangle className="h-3.5 w-3.5" /> Skill Gaps & Recommendations
+                    </div>
+                    {jdAnalysisResult.gaps.map((gap, i) => (
+                      <div key={i} className={`p-3 rounded-xl ${G ? 'bg-amber-500/10 border border-amber-500/20 text-amber-200' : 'bg-amber-50 border border-amber-200 text-amber-900'} text-xs`}>
+                        <span className="font-bold">{gap.skill}:</span> {gap.suggestion}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {/* Side-by-Side Diff View */}
+              {/* Before vs After Diff View */}
               <div className={`p-6 rounded-2xl border space-y-4 ${cardBg}`}>
                 <div className={`flex items-center justify-between pb-3 border-b ${G ? 'border-white/10' : 'border-slate-200'}`}>
                   <h3 className="font-black text-sm text-indigo-600 flex items-center gap-2">
-                    <Layers className="h-4 w-4" /> Before vs After Tailored Resume Diff View
+                    <Layers className="h-4 w-4" /> Before vs After — Tailored Summary
                   </h3>
                   
                   <button
-                    onClick={() => {
-                      setProfile({ ...profile, summary: jdAnalysisResult.optimized_summary })
-                      setActiveTab('resume')
-                      showToast("Applied JD Optimization to ATS Resume Editor!")
-                    }}
+                    onClick={handleApplyOptimization}
                     className="btn-indigo px-4 py-2 text-xs font-black flex items-center gap-1.5"
                   >
                     <Check className="h-4 w-4" /> Apply Optimization to Resume
@@ -1313,27 +1513,21 @@ James Clear`,
                 <div className="grid md:grid-cols-2 gap-6 text-xs">
                   <div className={`p-4 rounded-xl border ${G ? 'border-red-500/30 bg-red-500/5 text-slate-300' : 'border-rose-200 bg-rose-50 text-rose-950'} space-y-3`}>
                     <div className="font-black uppercase text-[10px] text-rose-600 tracking-wider flex items-center gap-1">
-                      <X className="h-3.5 w-3.5" /> Original Resume
+                      <X className="h-3.5 w-3.5" /> Current Resume Summary
                     </div>
 
                     <div className="space-y-2">
-                      <div>
-                        <span className="font-bold block">Summary:</span>
-                        <p className="text-[11px] line-through opacity-80">{DEFAULT_PROFILE.summary}</p>
-                      </div>
+                      <p className="text-[11px] leading-relaxed opacity-80">{profile.summary}</p>
                     </div>
                   </div>
 
                   <div className={`p-4 rounded-xl border ${G ? 'border-emerald-500/30 bg-emerald-500/5 text-slate-200' : 'border-emerald-200 bg-emerald-50 text-emerald-950'} space-y-3`}>
                     <div className="font-black uppercase text-[10px] text-emerald-600 tracking-wider flex items-center gap-1">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Optimized Tailored Resume (Matches JD)
+                      <CheckCircle2 className="h-3.5 w-3.5" /> JD-Optimized Summary
                     </div>
 
                     <div className="space-y-2">
-                      <div>
-                        <span className="font-bold block">Tailored Summary:</span>
-                        <p className="text-[11px] font-medium">{jdAnalysisResult.optimized_summary}</p>
-                      </div>
+                      <p className="text-[11px] leading-relaxed font-medium">{jdAnalysisResult.optimized_summary || 'No optimized summary generated.'}</p>
                     </div>
                   </div>
                 </div>
@@ -1386,7 +1580,7 @@ James Clear`,
             <div className="space-y-2">
               <div className="text-xs font-extrabold uppercase tracking-wider text-amber-600">Warnings</div>
               {atsInsights.warnings.map((w, i) => (
-                <div key={i} className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs flex items-start gap-2 text-amber-900">
+                <div key={i} className={`p-3 rounded-xl ${G ? 'bg-amber-500/10 border border-amber-500/20 text-amber-200' : 'bg-amber-50 border border-amber-200 text-amber-900'} text-xs flex items-start gap-2`}>
                   <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                   <span>{w}</span>
                 </div>
@@ -1397,7 +1591,7 @@ James Clear`,
             <div className="space-y-2">
               <div className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">Recommended Improvements</div>
               {atsInsights.suggestions.map((sug, i) => (
-                <div key={i} className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 font-medium">
+                <div key={i} className={`p-3 rounded-xl ${G ? 'bg-indigo-500/10 border border-indigo-500/20 text-indigo-200' : 'bg-indigo-50 border border-indigo-200 text-indigo-900'} text-xs font-medium`}>
                   {sug}
                 </div>
               ))}
@@ -1440,42 +1634,15 @@ James Clear`,
 
                   <div className={`flex items-center gap-2 pt-2 border-t ${G ? 'border-white/10' : 'border-slate-200'}`}>
                     <button
-                      onClick={() => {
-                        showToast(`Restored snapshot: ${ver.name}`)
-                        setVersionDrawerOpen(false)
-                      }}
+                      onClick={() => handleLoadVersion(ver)}
                       className="btn-indigo flex-1 py-1.5 text-xs font-bold"
                     >
                       Load Version
-                    </button>
-                    <button
-                      onClick={() => {
-                        setDiffCompareVersion(ver)
-                        showToast(`Comparing current vs ${ver.name}`)
-                      }}
-                      className="btn-solid-white flex-1 py-1.5 text-xs font-bold"
-                    >
-                      Compare
                     </button>
                   </div>
                 </div>
               ))}
             </div>
-
-            {/* Version Diff Compare View Modal */}
-            {diffCompareVersion && (
-              <div className="p-4 rounded-2xl border border-purple-300 bg-purple-50 text-purple-950 space-y-3 text-xs">
-                <div className="flex justify-between items-center font-bold text-purple-900">
-                  <span>Git-Style Diff Comparison</span>
-                  <button onClick={() => setDiffCompareVersion(null)} className="text-slate-500 hover:text-slate-900">✕</button>
-                </div>
-                <div className="text-[11px] space-y-1">
-                  <div className="text-emerald-700 font-semibold">+ Added: FastAPI & pgvector HNSW keywords</div>
-                  <div className="text-amber-700 font-semibold">~ Modified: Quantified latency reduction to 64%</div>
-                  <div className="text-rose-700 font-semibold">- Removed: Generic objective statements</div>
-                </div>
-              </div>
-            )}
           </div>
         </div>
       )}

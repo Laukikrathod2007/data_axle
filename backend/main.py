@@ -1,13 +1,13 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from backend.routers import resume, cover_letter, portfolio, jd_optimizer
+from backend.routers import resume, cover_letter, portfolio, jd_optimizer, skill_verify, team_contrib
 
-app = FastAPI(title="DataAxle TalentIQ - Module 3 API", version="1.0.0")
+app = FastAPI(title="DataAxle TalentIQ - Module 8 Team Contrib Enabled", version="1.0.0")
 
 # Setup CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -18,6 +18,8 @@ app.include_router(resume.router)
 app.include_router(cover_letter.router)
 app.include_router(portfolio.router)
 app.include_router(jd_optimizer.router)
+app.include_router(skill_verify.router)
+app.include_router(team_contrib.router)
 
 @app.get("/")
 def read_root():

@@ -1,20 +1,22 @@
-import { Compass, Home, User, FileText, Brain, Video, Shield, Trophy, Bot, BarChart3, FileEdit } from 'lucide-react'
+import { Compass, Home, User, FileText, Brain, Video, Shield, Trophy, Bot, BarChart3, FileEdit, ShieldCheck, GitMerge } from 'lucide-react'
 
 const APPLICANT_NAV = [
-  { id: 'mercor',    label: 'Explore',      icon: Compass  },
-  { id: 'home',      label: 'Home',         icon: Home     },
-  { id: 'candidate', label: 'Profile',      icon: User     },
-  { id: 'resume',    label: 'Resume',       icon: FileEdit },
-  { id: 'tracker',   label: 'Applications', icon: FileText },
+  { id: 'mercor',     label: 'Explore',      icon: Compass     },
+  { id: 'home',       label: 'Home',         icon: Home        },
+  { id: 'candidate',  label: 'Profile',      icon: User        },
+  { id: 'skillverify',label: 'Skill Verify', icon: ShieldCheck },
+  { id: 'resume',     label: 'Resume',       icon: FileEdit    },
+  { id: 'tracker',    label: 'Applications', icon: FileText    },
 ]
 
 const RECRUITER_NAV = [
-  { id: 'recruiter', label: 'Candidates',   icon: Brain    },
-  { id: 'trugen',    label: 'AI Interview', icon: Video    },
-  { id: 'pitch',     label: 'Pitch Deck',   icon: BarChart3},
-  { id: 'fraud',     label: 'FraudGuard',   icon: Shield   },
-  { id: 'hackathon', label: 'Pipeline',     icon: Trophy   },
-  { id: 'swarm',     label: 'AI Swarm',     icon: Bot      },
+  { id: 'recruiter',   label: 'Candidates',  icon: Brain     },
+  { id: 'trugen',      label: 'AI Interview',icon: Video     },
+  { id: 'pitch',       label: 'Pitch Deck',  icon: BarChart3 },
+  { id: 'fraud',       label: 'FraudGuard',  icon: Shield    },
+  { id: 'hackathon',   label: 'Pipeline',    icon: Trophy    },
+  { id: 'swarm',       label: 'AI Swarm',    icon: Bot       },
+  { id: 'teamcontrib', label: 'Team DNA',    icon: GitMerge  },
 ]
 
 export default function LeftSidebarRail({ activeView, setActiveView, roleMode, setRoleMode, darkMode }) {

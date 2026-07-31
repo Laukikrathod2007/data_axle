@@ -12,24 +12,28 @@ import MultiAgentSwarm    from './components/MultiAgentSwarm'
 import MercorExploreView  from './components/MercorExploreView'
 import TuringJobCloud     from './components/TuringJobCloud'
 import CodilitySandboxView from './components/CodilitySandboxView'
+import SkillVerifyHub     from './components/SkillVerifyHub'
 import ApplicationTracker  from './components/ApplicationTracker'
 import ResumeBuilder       from './components/ResumeBuilder'
+import TeamContribAnalysis from './components/TeamContribAnalysis'
 import ErrorBoundary      from './components/ErrorBoundary'
 
 const VIEWS = {
-  candidate: CandidateHub,         // Profile / Settings
-  home:      CandidateHub,         // Portal Home
-  resume:    ResumeBuilder,        // AI Resume & Portfolio Builder (Module 3)
-  recruiter: RecruiterStudio,       // Recruiter Studio
-  trugen:    TruGenInterview,      // TruGen AI Video Interview
-  pitch:     PitchAnalyzer,        // Pitch Deck Analyzer
-  fraud:     FraudGuard,           // Fraud Guard
-  hackathon: HackathonPipeline,    // Hiring Pipeline
-  swarm:     MultiAgentSwarm,      // Swarm Console
-  mercor:    MercorExploreView,    // Explore Opportunities
-  turing:    TuringJobCloud,       // Developer Cloud
-  codility:  CodilitySandboxView,  // Code Sandbox IDE
-  tracker:   ApplicationTracker,   // Application Tracker
+  candidate:   CandidateHub,         // Profile / Settings
+  home:        CandidateHub,         // Portal Home
+  resume:      ResumeBuilder,        // AI Resume & Portfolio Builder (Module 3)
+  skillverify: SkillVerifyHub,       // AI Skill Verification Engine (Module 6)
+  recruiter:   RecruiterStudio,       // Recruiter Studio
+  trugen:      TruGenInterview,      // TruGen AI Video Interview
+  pitch:       PitchAnalyzer,        // Pitch Deck Analyzer
+  fraud:       FraudGuard,           // Fraud Guard
+  hackathon:   HackathonPipeline,    // Hiring Pipeline
+  swarm:       MultiAgentSwarm,      // Swarm Console
+  mercor:      MercorExploreView,    // Explore Opportunities
+  turing:      TuringJobCloud,       // Developer Cloud
+  codility:    SkillVerifyHub,       // Code Sandbox IDE (Skill Verify Hub)
+  tracker:     ApplicationTracker,   // Application Tracker
+  teamcontrib: TeamContribAnalysis,  // Module 8: Team Contribution Analysis
 }
 
 export default function App() {

@@ -5,11 +5,12 @@ FastAPI + SQLAlchemy backend for the TalentIQ platform. Implemented so far:
 - **Module 9** — AI PPT Analyzer & Presentation Intelligence (`/api/v1/pitch`)
 - **Module 10** — Data Axle Trust & Git-Forensics Fraud Guard (`/api/v1/trust`)
 - **Module 11** — Hackathon-to-Hiring Pipeline (`/api/v1/hackathon`)
+- **Module 12** — Hiring Analytics Dashboard (`/api/v1/analytics`)
 
-Modules 1–8 are owned by other team members. Module 12 is next. This doc explains the
-layout so everything slots in without rework.
+Modules 1–8 are owned by other team members. This doc explains the layout so they slot in
+without rework.
 
-### How 9, 10 and 11 connect
+### How 9 → 12 connect
 
 ```
 Module 9  pitch analysis ──────────┐
@@ -17,12 +18,15 @@ Module 9  pitch analysis ──────────┐
 Module 10 git forensics ───────────┘                                    │
                                                                         │
 Module 11 cross-submission overlap ──> fraud_signals ──> Module 10 authenticity ──┘
-                                                          (shown beside fit)
+                                                                │       (shown beside fit)
+                                                                v
+                     Module 12 ── funnel · time-to-hire · quality · sources · trust · skills
 ```
 
-The loop closes: Module 11's innovation comparison writes overlap findings into
-`fraud_signals`, Module 10 folds those into the Candidate Authenticity Score, and Module 11's
-recruiter leaderboard displays that score next to the team's rank.
+Two loops close here. Module 11's innovation comparison writes overlap findings into
+`fraud_signals`; Module 10 folds those into the Candidate Authenticity Score; Module 11's
+recruiter leaderboard shows that score beside the team's rank. Then Module 12 reads all of
+it and asks whether the people who actually get hired score better than the ones who don't.
 
 ---
 
@@ -263,6 +267,55 @@ forbidden from stating salary, equity or start date. Nothing auto-sends: `sent` 
 
 ---
 
+## 3d. Module 12 — Hiring Analytics
+
+Pure SQL aggregation over what the other modules already store. No new pipeline. Answers
+*process health* ("how is our hiring going"), which is a different question from Module 5's
+*fit* ("who suits this job").
+
+**Endpoints** (all under `/api/v1/analytics`):
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/pipeline` | Add a candidate to a job's pipeline. Idempotent per (candidate, job) |
+| PATCH | `/pipeline/{cid}/{job_id}` | Move stage. Every change is logged |
+| GET | `/pipeline` | Kanban data source (filter by job / candidate / stage) |
+| GET | `/funnel` | Stage counts, stage-to-stage conversion, time-to-hire |
+| GET | `/quality` | Do hires score better than non-hires? |
+| GET | `/sources` | Channel analytics and hire rate per channel |
+| GET | `/trust` | Fraud/trust panel, aggregated from Module 10 |
+| GET | `/skill-demand` | Technology frequency across submissions |
+| GET | `/dashboard` | All of the above in one call |
+| POST/GET | `/snapshots`, `/snapshots/latest` | Cached payload + narrative |
+| GET | `/capabilities` | Which metrics have real data behind them |
+
+**Pipeline stages:** `applied → shortlisted → interview_scheduled → interviewed → offer →
+hired`, plus terminal `rejected` / `withdrawn`.
+
+**Why two tables.** `pipeline_status` holds the current stage; `pipeline_transitions` logs
+every change. The PRD only names the former, but a current-stage column alone cannot answer
+time-to-hire or stage-to-stage conversion, both of which Module 12 must report. "Reached"
+counts in the funnel come from transition history, so a candidate who has moved on still
+counts toward the stage they passed through.
+
+`pipeline_status` is specified under Recruiter Studio rather than as a numbered module, and
+Module 12 is its only consumer, so it lives here.
+
+**Quality metrics** compare hires against non-hires. The PRD names Talent Score (Module 2)
+and Match % (Module 5); neither exists yet, so this uses Module 11 ProjectScore, Module 10
+authenticity and Module 9 pitch score, and lists the missing sources explicitly in
+`missing_sources` rather than quietly leaving them out. Verified on real data: hires averaged
+authenticity 100.0 (n=2) against 94.5 for non-hires (delta +5.5), because a rejected
+candidate carried a duplicate-profile signal.
+
+**The narrative** is cached in `analytics_snapshots`, per the PRD's requirement that it be
+generated on a schedule rather than per page load. `POST /snapshots?with_narrative=true`
+spends one Gemini call; without the flag you get a deterministic summary and no AI cost.
+
+**Tables:** `pipeline_status`, `pipeline_transitions`, `analytics_snapshots`.
+
+---
+
 ## 4. Testing it
 
 Sample decks are in `samples/` (regenerate with
@@ -335,6 +388,21 @@ curl -X POST localhost:8000/api/v1/hackathon/events/logic-loop-2026/rank
 curl "localhost:8000/api/v1/hackathon/events/logic-loop-2026/leaderboard?recruiter_view=true"
 ```
 
+**Module 12** — move a candidate through the funnel, then read the dashboard:
+
+```bash
+curl -X POST localhost:8000/api/v1/analytics/pipeline -H "Content-Type: application/json" \
+  -d '{"candidate_id":"cand-a","job_id":"job-ml-eng","submission_key":"team-meditriage"}'
+
+for s in shortlisted interview_scheduled interviewed offer hired; do
+  curl -X PATCH localhost:8000/api/v1/analytics/pipeline/cand-a/job-ml-eng \
+    -H "Content-Type: application/json" -d "{\"stage\":\"$s\"}"
+done
+
+curl localhost:8000/api/v1/analytics/dashboard
+curl -X POST localhost:8000/api/v1/analytics/snapshots   # add ?with_narrative=true for the LLM version
+```
+
 ---
 
 ## 5. Known constraints
@@ -359,7 +427,11 @@ curl "localhost:8000/api/v1/hackathon/events/logic-loop-2026/leaderboard?recruit
 - **Cross-format layout comparison is skipped.** PDF page fingerprints and PowerPoint shape
   fingerprints describe different things, so when schemes differ the audit uses text overlap
   only and reports `layout_confidence: "incomparable"`.
-- **No authentication.** Fine for the hackathon, but `POST /analyze` accepts uploads from
-  anyone who can reach the port. Don't expose it publicly as-is.
+- **No authentication.** Fine for the hackathon, but every endpoint — uploads, pipeline
+  stage changes, offer drafting — is open to anyone who can reach the port. Don't expose
+  this publicly as-is.
+- **Module 12 metrics are only as good as what's tracked.** With a handful of candidates
+  the numbers are directional, not conclusive, and the payloads say so. Time-to-hire in a
+  synthetic test reads 0.0 days because all the stage changes happen within milliseconds.
 - **No AI-authorship detection**, by design — see the PRD's Responsible AI section. We report
   observable genericness instead. All trust output is an advisory risk signal, never a verdict.

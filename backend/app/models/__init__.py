@@ -1,3 +1,4 @@
+from app.models.analytics import AnalyticsSnapshot, PipelineStatus, PipelineTransition
 from app.models.fraud import FraudSignal
 from app.models.hackathon import (
     HackathonEvent,
@@ -31,4 +32,8 @@ __all__ = [
     "SubmissionMember",
     "Ranking",
     "OfferDraft",
+    # Module 12
+    "PipelineStatus",
+    "PipelineTransition",
+    "AnalyticsSnapshot",
 ]

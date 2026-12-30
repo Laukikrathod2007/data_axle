@@ -31,12 +31,13 @@ dist-ssr
 .env.local
 .env.production
 
-# Backend
-backend/__pycache__/
-backend/**/__pycache__/
-backend/uploads/
-backend/*.log
+# Python Cache Exclusions
+__pycache__/
 *.pyc
+*.pyo
+*.pyd
+.pytest_cache/
 
-# Node cache
-node-compile-cache/
+# Scratch Directory
+scratch/
+

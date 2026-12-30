@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import LeftSidebarRail    from './components/LeftSidebarRail'
 import Navbar             from './components/Navbar'
 import LandingPage        from './components/LandingPage'
+import LoginGate          from './components/LoginGate'
 import ProfileBuilder     from './components/ProfileBuilder'     // M01 — Profile Builder
 import CareerGuidance     from './components/CareerGuidance'     // M04 — Career Guidance
 import RecruiterStudio    from './components/RecruiterStudio'     // M08 — Recruiter Studio
@@ -18,6 +19,7 @@ import SkillVerification   from './components/SkillVerification'   // M06 — Sk
 import CommandPalette      from './components/CommandPalette'
 import ErrorBoundary       from './components/ErrorBoundary'
 import { ProfileProvider } from './context/ProfileContext'
+import { AuthProvider, useAuth } from './context/AuthContext'
 
 // ═══════════════════════════════════════════════════════════════
 // MODULE ROUTING — Add new modules here only.
@@ -56,10 +58,29 @@ function readHashView() {
 }
 
 export default function App() {
+  return (
+    <AuthProvider>
+      <AppShell />
+    </AuthProvider>
+  )
+}
+
+function AppShell() {
   const [activeView, setActiveView] = useState(readHashView)
   const [roleMode,   setRoleMode]   = useState(() => (RECRUITER_VIEWS.has(readHashView()) ? 'recruiter' : 'applicant'))
   const [darkMode,   setDarkMode]   = useState(false)
   const [cmdOpen,    setCmdOpen]    = useState(false)
+  const { authEnabled, session, loading } = useAuth()
+
+  // Supabase OAuth (GitHub) returns to the SPA with tokens in the URL hash.
+  // Once that session lands, land the user in the applicant portal instead of the marketing page.
+  useEffect(() => {
+    if (authEnabled && session && window.location.hash.includes('access_token')) {
+      window.history.replaceState(null, '', window.location.pathname)
+      setActiveView('profile')
+      setRoleMode('applicant')
+    }
+  }, [authEnabled, session])
 
   useEffect(() => {
     const nextHash = activeView === 'landing' ? '' : `#/${activeView}`
@@ -93,6 +114,25 @@ export default function App() {
       setRoleMode(explicitRole)
     } else if (resolved !== 'landing') {
       setRoleMode(RECRUITER_VIEWS.has(resolved) ? 'recruiter' : 'applicant')
+    }
+  }
+
+  // Auth gate — only active when Supabase credentials are configured.
+  // The landing page stays public; every workspace view requires a session.
+  if (authEnabled && activeView !== 'landing') {
+    if (loading) {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-[#04080f] font-sans">
+          <p className="text-sm font-bold text-slate-400">Restoring your session…</p>
+        </div>
+      )
+    }
+    if (!session) {
+      return (
+        <ErrorBoundary key="auth-boundary">
+          <LoginGate onBack={() => setActiveView('landing')} />
+        </ErrorBoundary>
+      )
     }
   }
 

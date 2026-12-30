@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 from typing import Optional, Literal
 from pathlib import Path
 
-from fastapi import FastAPI, UploadFile, File, Form, Body as BodyField, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, Body as BodyField, HTTPException, Header, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
@@ -46,6 +46,11 @@ from services.platform_service import (
     get_verification_results,
 )
 from services.voice_service import get_voice_status, transcribe_audio
+from services.auth_service import (
+    verify_access_token as verify_supabase_token,
+    require_auth_enabled,
+    supabase_auth_configured,
+)
 
 UPLOAD_DIR = Path(__file__).resolve().parent / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
@@ -94,6 +99,31 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+# ═══════════════════════════════════════════════════════════════
+# SESSION AUTHENTICATION (SUPABASE)
+# ═══════════════════════════════════════════════════════════════
+
+def get_current_user(authorization: Optional[str] = Header(default=None)) -> Optional[dict]:
+    """Resolve the Supabase-authenticated user from the Authorization header."""
+    if not authorization or not authorization.lower().startswith("bearer "):
+        return None
+    return verify_supabase_token(authorization[7:].strip())
+
+
+def bind_uid(user: Optional[dict], provided: Optional[str] = None, fallback: str = "demo-user-01") -> str:
+    """
+    Authoritative user binding for identity-scoped endpoints.
+
+    A verified Supabase session always wins over any client-supplied user id
+    (prevents cross-user access). Without a session we keep the historic demo
+    fallback unless REQUIRE_AUTH=true is set, in which case requests are rejected.
+    """
+    if user:
+        return user["id"]
+    if require_auth_enabled():
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return provided or fallback
 
 # ═══════════════════════════════════════════════════════════════
 # MODELS
@@ -154,9 +184,10 @@ async def api_fuse_profile(body: FuseRequest):
     return {"fused_profile": result}
 
 @app.post("/api/profile/save", tags=["Profile Engine"])
-async def api_save_profile(body: SaveProfileRequest):
+async def api_save_profile(body: SaveProfileRequest, user: Optional[dict] = Depends(get_current_user)):
     """Persist fused master profile to Supabase Postgres (profiles & profile_sources)."""
-    saved = save_master_profile(body.profile_id, body.fused_profile, body.user_id)
+    uid = bind_uid(user, body.user_id)
+    saved = save_master_profile(body.profile_id, body.fused_profile, uid)
     return {"success": True, "record": saved}
 
 @app.post("/api/profile/conversational", tags=["Profile Engine"])
@@ -315,6 +346,7 @@ async def profile_ingest(
     file: UploadFile = File(...),
     source_type: str = Form(""),
     user_id: str = Form("demo-user-01"),
+    user: Optional[dict] = Depends(get_current_user),
 ):
     """
     Step 1: Upload document → parse → save to DB → return per-source display data.
@@ -323,32 +355,32 @@ async def profile_ingest(
     dest = UPLOAD_DIR / f"{uuid.uuid4().hex}{ext}"
     try:
         dest.write_bytes(content)
-        return ingest_document(str(dest), file.filename or "document", user_id, source_type)
+        return ingest_document(str(dest), file.filename or "document", bind_uid(user, user_id), source_type)
     finally:
         dest.unlink(missing_ok=True)
 
 @app.post("/api/profile/resolve", tags=["Profile V2"])
-async def profile_resolve(user_id: str = Form("demo-user-01")):
+async def profile_resolve(user_id: str = Form("demo-user-01"), user: Optional[dict] = Depends(get_current_user)):
     """Step 2: Fuse all saved sources → Master Identity."""
-    return resolve_and_save(user_id)
+    return resolve_and_save(bind_uid(user, user_id))
 
 @app.get("/api/profile/load/{user_id}", tags=["Profile V2"])
-async def profile_load(user_id: str):
+async def profile_load(user_id: str, user: Optional[dict] = Depends(get_current_user)):
     """Load everything: master identity + all raw sources."""
-    return load_full_profile(user_id)
+    return load_full_profile(bind_uid(user, user_id))
 
 @app.delete("/api/profile/source/{source_id}", tags=["Profile V2"])
-async def profile_remove_source(source_id: str, user_id: str):
+async def profile_remove_source(source_id: str, user_id: str, user: Optional[dict] = Depends(get_current_user)):
     from services.local_profile_store import remove_source
-    if not remove_source(user_id, source_id):
+    if not remove_source(bind_uid(user, user_id), source_id):
         raise HTTPException(status_code=404, detail="Source not found")
     return {"success": True}
 
 @app.post("/api/profile/github-ingest", tags=["Profile V2"])
-async def profile_github_ingest(body: GitHubIngestRequest):
+async def profile_github_ingest(body: GitHubIngestRequest, user: Optional[dict] = Depends(get_current_user)):
     """Save GitHub OAuth data as a source. Call after /api/auth/github/token."""
     from services.local_profile_store import add_source
-    uid = body.user_id
+    uid = bind_uid(user, body.user_id)
     profile_data = body.profile_data
     try:
         saved = add_source(uid, "github", {
@@ -403,13 +435,14 @@ async def trugen_message(body: TruGenMessageRequest):
     return interviewer_reply(transcript, body.candidate_name, body.job_role, gh, body.skills)
 
 @app.post("/api/trugen/evaluate", tags=["TruGen Interview"])
-async def trugen_evaluate(body: TruGenEvaluateRequest):
+async def trugen_evaluate(body: TruGenEvaluateRequest, user: Optional[dict] = Depends(get_current_user)):
     if not any(turn.get("role") == "user" and (turn.get("text") or turn.get("content")) for turn in body.transcript):
         raise HTTPException(status_code=422, detail="Interview transcript has no candidate answers")
+    candidate_id = bind_uid(user, body.candidate_id, fallback="demo-user")
     report = evaluate_interview(body.transcript, body.behavioral_signals, body.job_role, body.candidate_name)
-    saved = save_interview(body.interview_id, body.candidate_id, body.job_id, body.transcript, body.behavioral_signals, report, body.job_role)
+    saved = save_interview(body.interview_id, candidate_id, body.job_id, body.transcript, body.behavioral_signals, report, body.job_role)
     if body.job_id and isinstance(report.get("overall_score"), (int, float)) and not report.get("groq_fallback_used"):
-        record_verification_result(body.candidate_id, "interview", body.job_id, report["overall_score"], True, "Server-evaluated interview", body.job_id)
+        record_verification_result(candidate_id, "interview", body.job_id, report["overall_score"], True, "Server-evaluated interview", body.job_id)
     return {"report": report, "saved": saved}
 
 @app.get("/api/trugen/interviews/{interview_id}", tags=["TruGen Interview"])
@@ -448,8 +481,8 @@ async def api_mcq_bank(skill: str):
     return get_mcq_bank(skill)
 
 @app.post("/api/verification/mcq/grade", tags=["Skill Verification"])
-async def api_mcq_grade(body: McqGradeRequest):
-    return grade_mcq_submission(body.skill, body.answers, body.user_id)
+async def api_mcq_grade(body: McqGradeRequest, user: Optional[dict] = Depends(get_current_user)):
+    return grade_mcq_submission(body.skill, body.answers, bind_uid(user, body.user_id))
 
 @app.get("/api/skill/github/{username}", tags=["Skill Verification"])
 async def api_skill_github(username: str):
@@ -460,11 +493,12 @@ async def api_skill_analyze_project(body: ProjectAnalyzeRequest):
     return analyze_project_repo(body.repo_url, body.description)
 
 @app.post("/api/skill/execute", tags=["Skill Verification"])
-async def api_skill_execute(body: CodeExecuteRequest):
+async def api_skill_execute(body: CodeExecuteRequest, user: Optional[dict] = Depends(get_current_user)):
     result = execute_sandbox_code(body.language, body.code)
-    if body.user_id and body.job_id and result.get("runner") == "docker":
+    uid = bind_uid(user, body.user_id)
+    if uid and body.job_id and result.get("runner") == "docker":
         from services.local_profile_store import save_code_run
-        save_code_run(body.user_id, body.job_id, result)
+        save_code_run(uid, body.job_id, result)
     return result
 
 @app.post("/api/skill/analyze-code", tags=["Skill Verification"])
@@ -476,12 +510,12 @@ async def api_fraud_analyze(username: str):
     return get_fraud_forensics(username)
 
 @app.get("/api/recruiter/candidates", tags=["Recruiter Studio"])
-async def api_recruiter_candidates(owner_id: str = "demo-user-01"):
-    return {"candidates": list_recruiter_candidates(owner_id)}
+async def api_recruiter_candidates(owner_id: str = "demo-user-01", user: Optional[dict] = Depends(get_current_user)):
+    return {"candidates": list_recruiter_candidates(bind_uid(user, owner_id))}
 
 @app.patch("/api/recruiter/candidates/{candidate_id}/stage", tags=["Recruiter Studio"])
-async def api_recruiter_stage(candidate_id: str, body: StageUpdateRequest, owner_id: str = "demo-user-01"):
-    updated = update_candidate_stage(candidate_id, body.stage, owner_id)
+async def api_recruiter_stage(candidate_id: str, body: StageUpdateRequest, owner_id: str = "demo-user-01", user: Optional[dict] = Depends(get_current_user)):
+    updated = update_candidate_stage(candidate_id, body.stage, bind_uid(user, owner_id))
     return {"success": bool(updated), "candidate": updated}
 
 @app.get("/api/hackathon/pipeline", tags=["Hackathon Pipeline"])
@@ -537,24 +571,25 @@ async def api_list_jobs():
     return {"jobs": list_jobs()}
 
 @app.post("/api/jobs", tags=["Jobs & Applications"])
-async def api_create_job(body: JobCreateRequest):
-    return {"job": create_job(body.owner_id, body.title, body.company, body.location, body.mode, body.salary, body.category, body.skills, body.description)}
+async def api_create_job(body: JobCreateRequest, user: Optional[dict] = Depends(get_current_user)):
+    owner = bind_uid(user, body.owner_id)
+    return {"job": create_job(owner, body.title, body.company, body.location, body.mode, body.salary, body.category, body.skills, body.description)}
 
 @app.post("/api/jobs/apply", tags=["Jobs & Applications"])
-async def api_apply_job(body: JobApplyRequest):
+async def api_apply_job(body: JobApplyRequest, user: Optional[dict] = Depends(get_current_user)):
     job = next((item for item in list_jobs() if item["id"] == body.job_id), None)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
-    record = apply_for_job(job["id"], job["title"], job["company"], job["salary"], job["location"], body.candidate_name, body.email, body.user_id)
+    record = apply_for_job(job["id"], job["title"], job["company"], job["salary"], job["location"], body.candidate_name, body.email, bind_uid(user, body.user_id))
     return {"success": True, "application": record}
 
 @app.get("/api/applications", tags=["Jobs & Applications"])
-async def api_list_applications(user_id: str = "demo-user-01"):
-    return {"applications": list_applications(user_id)}
+async def api_list_applications(user_id: str = "demo-user-01", user: Optional[dict] = Depends(get_current_user)):
+    return {"applications": list_applications(bind_uid(user, user_id))}
 
 @app.post("/api/swarm/deliberate", tags=["AI Swarm"])
-async def api_swarm_deliberate(candidate_name: str = "Rohan Sharma", user_id: str = "demo-user-01"):
-    return run_swarm_deliberation(candidate_name, user_id)
+async def api_swarm_deliberate(candidate_name: str = "Rohan Sharma", user_id: str = "demo-user-01", user: Optional[dict] = Depends(get_current_user)):
+    return run_swarm_deliberation(candidate_name, bind_uid(user, user_id))
 
 class VerificationRecordRequest(BaseModel):
     user_id: str = "demo-user-01"
@@ -565,14 +600,14 @@ class VerificationRecordRequest(BaseModel):
     detail: str = ""
 
 @app.post("/api/verification/record", tags=["Skill Verification"])
-async def api_verification_record(body: VerificationRecordRequest):
+async def api_verification_record(body: VerificationRecordRequest, user: Optional[dict] = Depends(get_current_user)):
     if os.getenv("APP_ENV", "development").lower() == "production":
         raise HTTPException(status_code=403, detail="Verification results must come from server-side graders")
-    return record_verification_result(body.user_id, body.kind, body.skill, body.score, body.passed, body.detail)
+    return record_verification_result(bind_uid(user, body.user_id), body.kind, body.skill, body.score, body.passed, body.detail)
 
 @app.get("/api/verification/results/{user_id}", tags=["Skill Verification"])
-async def api_verification_results(user_id: str):
-    return get_verification_results(user_id)
+async def api_verification_results(user_id: str, user: Optional[dict] = Depends(get_current_user)):
+    return get_verification_results(bind_uid(user, user_id))
 
 # ═══════════════════════════════════════════════════════════════
 # VOICE SERVICE ABSTRACTION (SARVAM AI / DEEPGRAM / BROWSER)
@@ -601,6 +636,16 @@ async def api_voice_transcribe(
 # HEALTH & UTILITIES
 # ═══════════════════════════════════════════════════════════════
 
+@app.get("/api/auth/me", tags=["Session Auth"])
+async def api_auth_me(user: Optional[dict] = Depends(get_current_user)):
+    """Current session identity for the frontend shell."""
+    return {
+        "authenticated": bool(user),
+        "user": {"id": user["id"], "email": user.get("email", "")} if user else None,
+        "supabase_auth_configured": supabase_auth_configured(),
+        "require_auth": require_auth_enabled(),
+    }
+
 @app.get("/api/health", tags=["System"])
 async def health():
     return {
@@ -608,6 +653,7 @@ async def health():
         "service": "TalentIQ",
         "version": "2.0.0",
         "supabase_configured": bool(os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_ANON_KEY")),
+        "auth_configured": supabase_auth_configured(),
         "groq_configured": bool(os.getenv("GROQ_API_KEY")),
         "groq_model": os.getenv("GROQ_MODEL", "").strip() or "llama-3.1-8b-instant",
         "gemini_configured": bool(os.getenv("GEMINI_API_KEY")),

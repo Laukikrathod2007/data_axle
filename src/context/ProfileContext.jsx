@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import { apiUrl } from '../lib/api'
+import { useAuth } from './AuthContext'
 
 const ProfileContext = createContext(null)
 const STORAGE_KEY = 'talentiq_master_profile_v1'
@@ -26,6 +27,15 @@ function loadStored() {
 }
 
 export function ProfileProvider({ children }) {
+  const { user } = useAuth()
+  // Scope all persisted data to the authenticated Supabase user when signed in;
+  // otherwise fall back to the anonymous browser-local id (demo mode unchanged).
+  const [userId, setUserId] = useState(ACTIVE_UID)
+  useEffect(() => {
+    if (user?.id) setUserId(user.id)
+    else setUserId(ACTIVE_UID)
+  }, [user?.id])
+
   const [fusedProfile, setFusedProfileState] = useState(() => loadStored()?.fusedProfile || null)
   const [sources, setSourcesState] = useState(() => loadStored()?.sources || [])
   const [verifications, setVerifications] = useState([])
@@ -56,7 +66,7 @@ export function ProfileProvider({ children }) {
 
   const refreshVerifications = useCallback(async () => {
     try {
-      const r = await fetch(apiUrl(`/api/verification/results/${ACTIVE_UID}`))
+      const r = await fetch(apiUrl(`/api/verification/results/${userId}`))
       if (r.ok) {
         const data = await r.json()
         if (Array.isArray(data?.records)) setVerifications(data.records)
@@ -64,14 +74,14 @@ export function ProfileProvider({ children }) {
     } catch {
       // keep existing state when offline
     }
-  }, [])
+  }, [userId])
 
   const recordVerification = useCallback(async ({ kind, skill, score, passed, detail = '' }) => {
     try {
       const r = await fetch(apiUrl('/api/verification/record'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: ACTIVE_UID, kind, skill, score, passed, detail }),
+        body: JSON.stringify({ user_id: userId, kind, skill, score, passed, detail }),
       })
       if (!r.ok) throw new Error('Verification could not be saved')
       const data = await r.json()
@@ -80,7 +90,7 @@ export function ProfileProvider({ children }) {
     } catch {
       notify(`Could not save ${skill} result. Please retry.`, 'error')
     }
-  }, [notify])
+  }, [notify, userId])
 
   useEffect(() => {
     refreshVerifications()
@@ -98,7 +108,7 @@ export function ProfileProvider({ children }) {
   return (
     <ProfileContext.Provider
       value={{
-        userId: ACTIVE_UID,
+        userId,
         fusedProfile,
         sources,
         verifications,

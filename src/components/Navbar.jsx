@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
-import { Globe, Bell, Sun, Moon, Search } from 'lucide-react'
+import { Globe, Bell, Sun, Moon, Search, LogOut } from 'lucide-react'
 import { apiUrl } from '../lib/api'
+import { useAuth } from '../context/AuthContext'
 
 // ═══════════════════════════════════════════════════════════════
 // NAVBAR PAGE META — Add your module's title/subtext here.
@@ -31,8 +32,10 @@ const VIEW_META = {
 
 export default function Navbar({ activeView, setActiveView, roleMode, darkMode, setDarkMode, onOpenCommand }) {
   const [apiOnline, setApiOnline] = useState(null)
+  const { user, authEnabled, signOut } = useAuth()
   const meta = VIEW_META[activeView] || VIEW_META.profile
   const isApplicant = roleMode === 'applicant'
+  const displayName = user?.email || user?.user_metadata?.user_name || user?.user_metadata?.full_name || ''
 
   useEffect(() => {
     let active = true
@@ -138,21 +141,44 @@ export default function Navbar({ activeView, setActiveView, roleMode, darkMode, 
 
         <div className={`h-6 w-px ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`} />
 
-        <div className="flex items-center gap-2 cursor-pointer" onClick={() => setActiveView(isApplicant ? 'profile' : 'recruiter')}>
-          <div className={`flex h-8 w-8 items-center justify-center rounded-xl text-[11px] font-black shadow-sm ${
-            isApplicant ? 'bg-[#085c3e] text-[#c4dc16]' : 'bg-[#0f0f0f] text-white'
-          }`}>
-            IQ
+        {authEnabled && user ? (
+          <div className="flex items-center gap-2">
+            <div className="hidden lg:block text-right">
+              <p className={`text-[12px] font-extrabold leading-none max-w-[180px] truncate ${darkMode ? 'text-white' : 'text-slate-900'}`}>
+                {displayName || 'Signed in'}
+              </p>
+              <p className={`text-[10px] mt-0.5 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                Authenticated
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => { signOut(); setActiveView('landing') }}
+              title="Sign out"
+              className={`flex h-8 w-8 items-center justify-center rounded-lg transition-all ${
+                darkMode ? 'text-slate-400 hover:bg-white/5 hover:text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
-          <div className="hidden lg:block">
-            <p className={`text-[12px] font-extrabold leading-none ${darkMode ? 'text-white' : 'text-slate-900'}`}>
-              TalentIQ
-            </p>
-            <p className={`text-[10px] mt-0.5 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-              {isApplicant ? 'Candidate Portal' : 'Recruiter Studio'}
-            </p>
+        ) : (
+          <div className="flex items-center gap-2 cursor-pointer" onClick={() => setActiveView(isApplicant ? 'profile' : 'recruiter')}>
+            <div className={`flex h-8 w-8 items-center justify-center rounded-xl text-[11px] font-black shadow-sm ${
+              isApplicant ? 'bg-[#085c3e] text-[#c4dc16]' : 'bg-[#0f0f0f] text-white'
+            }`}>
+              IQ
+            </div>
+            <div className="hidden lg:block">
+              <p className={`text-[12px] font-extrabold leading-none ${darkMode ? 'text-white' : 'text-slate-900'}`}>
+                TalentIQ
+              </p>
+              <p className={`text-[10px] mt-0.5 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                {isApplicant ? 'Candidate Portal' : 'Recruiter Studio'}
+              </p>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </header>
   )

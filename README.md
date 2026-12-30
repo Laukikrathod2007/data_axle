@@ -45,7 +45,14 @@ See [docs/FEATURES.md](docs/FEATURES.md) for the full module-by-module breakdown
 - **Frontend:** React 19, Vite 6, Tailwind CSS 4, Lucide React, Recharts, jsPDF, html2canvas, `@mediapipe/face_mesh`, `@paper-design/shaders`
 - **Backend:** Python 3.11+, FastAPI, Uvicorn, Pydantic, HTTPX, `python-dotenv`, `python-multipart`
 - **AI / Document Parsing:** Groq SDK, Google Generative AI (Gemini), `pdfplumber`, `PyPDF2`, `python-docx`, Pillow
-- **Database / Storage:** Supabase (PostgreSQL + `pgvector` schema in `supabase_schema.sql`), with in-memory fallback for local development
+- **Database / Storage / Auth:** Supabase (PostgreSQL + `pgvector` schema in `supabase_schema.sql`), with in-memory fallback for local development. Supabase Auth provides app-wide sessions (email/password + GitHub OAuth); the FastAPI backend verifies Supabase bearer tokens and scopes identity-bound endpoints to the session user.
+---
+## Authentication
+Sign-in is powered by Supabase Auth and is **off by default** (anonymous demo mode, unchanged local behavior):
+1. Create a Supabase project; enable Email and GitHub providers under Authentication → Providers.
+2. Frontend: set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`). Once set, the app shows a login gate before any workspace view.
+3. Backend: set the same `SUPABASE_URL` / `SUPABASE_ANON_KEY` in `backend/.env` to verify bearer tokens, and `REQUIRE_AUTH=true` to reject unauthenticated access to identity-bound endpoints.
+The verified session user id overrides any client-supplied `user_id` (profiles, sources, applications, verifications, recruiter pipelines, interviews), closing the `demo-user` impersonation gap.
 - **Deployment Target:** Vercel (frontend SPA via `vercel.json`); backend containerization & hosting documented in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
 ---

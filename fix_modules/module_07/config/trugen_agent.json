@@ -1,0 +1,59 @@
+{
+  "_comment": "TruGen AI Video Interview — Agent Configuration",
+  "agent_id": "c73935c0-db64-4956-99d5-573d22054f95",
+  "embed_url": "https://app.trugen.ai/agent/c73935c0-db64-4956-99d5-573d22054f95",
+  "platform": "TruGen AI (app.trugen.ai)",
+  "iframe_permissions": [
+    "camera",
+    "microphone",
+    "autoplay",
+    "fullscreen",
+    "display-capture",
+    "clipboard-write"
+  ],
+  "groq_model": "llama-3.3-70b-versatile",
+  "interviewer_agent": {
+    "role": "Conversational interviewer",
+    "max_exchanges": 7,
+    "question_mix": {
+      "technical": 2,
+      "behavioral": 2,
+      "communication_probe": 1
+    }
+  },
+  "evaluator_agent": {
+    "role": "Independent rubric scorer — no memory of coaching candidate",
+    "scoring_dimensions": [
+      "confidence_score",
+      "technical_rating",
+      "communication_rating",
+      "overall_score"
+    ],
+    "hiring_recommendations": [
+      "Strong Hire",
+      "Hire",
+      "Maybe",
+      "No Hire"
+    ],
+    "rubric_breakdown": [
+      "problem_solving",
+      "system_design",
+      "collaboration",
+      "clarity"
+    ]
+  },
+  "integrity_monitoring": {
+    "fullscreen_enforcement": true,
+    "tab_switch_detection": true,
+    "focus_loss_detection": true,
+    "before_unload_prompt": true,
+    "escape_key_blocked": true,
+    "fullscreen_re_entry_delay_ms": 200
+  },
+  "privacy": {
+    "raw_video_uploaded": false,
+    "behavioral_signals": "client_side_only",
+    "privacy_note": "Client-side proxies only. Raw video never uploaded or stored.",
+    "gdpr_compliant": true
+  }
+}
